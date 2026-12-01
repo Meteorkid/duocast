@@ -1,37 +1,74 @@
 <p align="center">
-  <img src="duocast-mac/docs/icon.png" width="104" alt="DuoCast 应用图标">
+  <img src="duocast-mac/docs/icon.png" width="96" alt="DuoCast 应用图标">
 </p>
 
-# DuoCast
+<h1 align="center">DuoCast</h1>
 
-**一台电脑，多副耳机，同一首歌。**
+<p align="center"><strong>一台电脑，多副耳机，同一首歌。</strong></p>
 
-把同一路声音同时送到 1–3 个输出端点。每一路独立调音量、延迟和 10 段均衡，不用互相迁就。
+<p align="center">把同一路声音同时送到 1–3 个输出端点。每一路独立调音量、延迟和 10 段均衡，不用互相迁就。</p>
 
-## 两个平台，均已发布
+## 下载
 
-| 平台 | 当前版本 | 架构 | 下载 | 系统要求 |
+| 平台 | 当前版本 | 架构 | 安装包 | 系统要求 |
 | --- | --- | --- | --- | --- |
 | **macOS** | v0.1.1 | Apple Silicon（arm64） | [DuoCast-0.1.1-macOS-arm64.zip](https://github.com/Meteorkid/duocast/releases/download/v0.1.1/DuoCast-0.1.1-macOS-arm64.zip) | macOS 14.2+ |
-| **Windows** | v0.1.4 | x64 | [DuoCast-v0.1.4-win-x64-portable.zip](https://github.com/Meteorkid/duocast/releases/download/v0.1.4-windows/DuoCast-v0.1.4-win-x64-portable.zip) | Windows 10/11 x64 |
+| **Windows** | v0.1.4 | x64 | [DuoCast-v0.1.4-win-x64-portable.zip](https://github.com/Meteorkid/duocast/releases/download/v0.1.4-windows/DuoCast-v0.1.4-win-x64-portable.zip) | Windows 10 / 11 x64 |
 
-完整 Release 列表见 [Releases](https://github.com/Meteorkid/duocast/releases)。
+Windows v0.1.4 是当前的最新 Release，自包含便携包，不需要另外安装 .NET 运行时。完整 Release 列表见 [Releases](https://github.com/Meteorkid/duocast/releases)。
 
-两个平台是**独立实现**：macOS 使用 SwiftUI + CoreAudio，Windows 使用 C# / .NET 8 / WPF / NAudio。音频设备层本来就是平台专有的，强行共用一套 UI 框架不会带来复用，只会让两边都难调试。
+> 按 App 采集需要 Windows 10 Build 20348+ 或 Windows 11；版本不够时入口会置灰并说明原因。
 
-## 它能做什么
+<details>
+<summary>Windows 安装包 SHA256</summary>
+
+```text
+3c7acae4c732b89349ff4b3b8a6ca524cf299fc11bed55acb81184ac510829d1
+```
+
+</details>
+
+## 界面
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/macos-main.png" width="100%" alt="DuoCast macOS 主界面"></td>
+    <td width="50%"><img src="docs/screenshots/windows-main.png" width="100%" alt="DuoCast Windows 主界面"></td>
+  </tr>
+  <tr>
+    <td><sub><b>macOS</b>：三路输出。A、B 已连接，C 等待设备自动接管；每路有独立音量、延迟、电平与 10 段 EQ。</sub></td>
+    <td><sub><b>Windows</b>：双路输出。A 耳机 78%、B 扬声器 62%，底部显示漂移与欠载，右上角是输出自检与均衡器入口。</sub></td>
+  </tr>
+</table>
+
+每路的 10 段均衡是一个独立窗口，A / B / C 各自一组参数，带平直、低频、人声、高频四组预设和旁通：
+
+<p align="center">
+  <img src="docs/screenshots/windows-equalizer.png" width="520" alt="DuoCast 10 段均衡器">
+</p>
+
+## 它解决什么问题
+
+- **两个人共用一台电脑**：各戴一副耳机听同一首歌，各自调自己的音量，不用抢一个系统音量滑杆。
+- **扬声器 + 耳机并行**：桌面扬声器给外放，耳机给自己；或者直播时单独留一路给监看。
+- **两副耳机频响不同**：一副低频轰、一副中频薄，同一路信号送过去听感完全两样。每路一组 EQ，各修各的。
+- **排查“界面在跑、耳机没声”**：输出自检直接看端点有没有真的在拉数据，而不是只看“启动成功”。
+
+## 核心能力
 
 | 能力 | 说明 |
 | --- | --- |
-| **1–3 路输出** | 同一路声音送到多个已就绪的播放端点 |
+| **1–3 路输出** | 同一路声音扇出到多个已就绪的播放端点；可增删通道，空槽位自动接住新设备 |
 | **每路独立参数** | 音量 0–120%、静音、延迟 0–300 ms、10 段均衡（31 Hz–16 kHz，±12 dB） |
-| **系统声音 / 本地文件** | 直接分发正在播放的声音，或用本地文件做链路自测 |
-| **按 App 采集** | 只把选中的 App 分出去，其他提示音不跟着跑 |
-| **设备记忆** | 每副耳机记住自己的音量、延迟和 EQ，换回来自动恢复 |
-| **设备热插拔** | 插上设备自动接管，拔掉只断那一路，其他路继续 |
+| **10 段均衡** | RBJ peaking biquad，Q ≈ 1.41；平直 / 低频 / 人声 / 高频四组预设，支持旁通 |
+| **多种输入源** | macOS：系统声音、本地文件；Windows：系统回环、采集设备、本地文件 |
+| **按 App 采集** | 只把选中的 App 分出去，微信提示音、系统音效不跟着跑；macOS 还可每 App 单独调音量 |
+| **设备记忆** | 按设备 ID 记住音量、延迟和 EQ；换回同一副耳机自动恢复 |
+| **设备热插拔** | 350 ms 去抖；插上自动接管空槽，拔掉只断那一路，其余继续 |
 | **常驻控制** | 菜单栏 / 托盘图标、全局快捷键、关窗口不退出 |
-| **锁屏自动停止** | 锁屏或休眠时停止分发，唤醒后不自动恢复 |
-| **输出自检** | 检查端点是否真的在拉数据，区分“启动成功”和“真的有声音” |
+| **锁屏自动停止** | 锁屏或休眠时停止分发，唤醒后不自动恢复，避免突然出声吓人 |
+| **输出自检** | 逐路 0.8 s + 全部同时 1.2 s，按真实渲染帧数判断端点有没有在拉数据 |
+| **安全闸门** | 输出端点与采集端点相同会形成回路，启动时直接拦下并在卡片上标红 |
 
 ## 安装
 
@@ -49,19 +86,21 @@ xattr -dr com.apple.quarantine /Applications/DuoCast.app
 
 首次点「开始分发」时，系统会要求「录屏与系统录音」权限——系统音频采集归在这个权限下。拒绝不会报错，只是采到的全是静音；界面会在 3 秒后给出提示。
 
+配置存放在 `~/Library/Application Support/DuoCast/settings.json`。
+
 ### Windows
 
 1. 下载 [DuoCast-v0.1.4-win-x64-portable.zip](https://github.com/Meteorkid/duocast/releases/download/v0.1.4-windows/DuoCast-v0.1.4-win-x64-portable.zip)。
 2. 解压到任意目录，运行 `DuoCast.exe`。这是自包含便携包，**不需要安装 .NET 运行时**。
 3. 当前构建未做 Authenticode 签名。SmartScreen 提示「Windows 已保护你的电脑」时，点「更多信息」→「仍要运行」。
-4. 建议先核对 SHA256：`3c7acae4c732b89349ff4b3b8a6ca524cf299fc11bed55acb81184ac510829d1`。
+4. 建议先核对上面的 SHA256。
 
-Windows 版默认常驻托盘，关闭窗口不会退出。配置在 `%AppData%\DuoCast\settings.json`，日志在 `%AppData%\DuoCast\logs\`。
+Windows 版默认常驻托盘，关闭窗口不会退出。配置在 `%AppData%\DuoCast\settings.json`，日志在 `%AppData%\DuoCast\logs\`，按天滚动并保留 7 天。
 
 ## 使用
 
-1. **选输入源**：系统声音或本地文件；Windows 还支持「采集设备」和按 App 采集。
-2. **选输出设备**：每一路各选一个端点。默认会按「系统默认优先、互不重复」自动填好。
+1. **选输入源**：系统声音或本地文件；Windows 还支持「采集设备」和按 App 采集。macOS 的系统声音走 CoreAudio Process Tap，不需要装虚拟声卡。
+2. **选输出设备**：每一路各选一个端点。默认会按「系统默认优先、互不重复」自动填好；通道数可在标题栏切到 1 / 2 / 3。
 3. **点「开始分发」**，然后用任意 App 放歌。
 4. **调参数**：每路的音量、延迟、EQ 互不影响，参数会记在对应设备名下。
 
@@ -73,23 +112,97 @@ Windows 版默认常驻托盘，关闭窗口不会退出。配置在 `%AppData%\
 
 关窗口不退出应用——窗口只是控制面板。可以从菜单栏 / 托盘图标、Dock / 任务栏右键菜单，或全局快捷键（macOS 默认 `⌃⌥⌘D`，Windows 默认 `Ctrl+Alt+Shift+D`）重新打开或启停。
 
+### 输出自检
+
+标题栏的「输出自检」会先逐个打开每一路 0.8 秒，再把所有端点同时打开 1.2 秒，逐路报告实际渲染帧数。它回答的是“这个端点真的在拉数据吗”，而不是“API 有没有返回成功”。蓝牙链路被系统挂起时，单元照样能启动，然后一次回调都不来——这正是“界面在跑、耳机没声”的常见成因。
+
 ## 两个平台的差异
 
 | 项 | macOS | Windows |
 | --- | --- | --- |
 | 界面 | SwiftUI | WPF |
 | 音频输出 | CoreAudio `AUHAL`，每路一个 AudioUnit | NAudio `WasapiOut`，每路一个渲染流 |
-| 系统声音采集 | CoreAudio Process Tap，不需要虚拟声卡 | WASAPI 回环，原设备仍会出声 |
+| 系统声音采集 | CoreAudio Process Tap，不需要虚拟声卡 | WASAPI 回环，零配置可听，但原设备仍会出声 |
 | 避免原声重复 | `mutedWhenTapped`，采集期间自动静音源进程 | 需用虚拟声卡 +「采集设备」模式，或按 App 采集并正确路由 |
-| 按 App 采集 | 支持，按进程对象匹配 | 支持，使用进程回环；要求 Windows 10 Build 20348+ 或 Windows 11 |
-| 额外输入源 | 系统声音 / 本地文件 | 系统声音 / 采集设备 / 本地文件 |
+| 按 App 采集 | 支持，按进程对象匹配；可每 App 单独调音量 | 支持，使用进程回环；要求 Windows 10 Build 20348+ 或 Windows 11 |
+| 额外输入源 | 本地文件 | 采集设备、本地文件 |
 | 设备热插拔 | CoreAudio 属性监听，350 ms 去抖 | `IMMNotificationClient`，350 ms 去抖 |
+| 通道上限 | 3 | 3 |
 | 分发方式 | `.app`（ad-hoc 签名） | 便携 zip（未签名） |
 
-### Windows 的两个硬限制
+两个平台是**独立实现**：音频设备层本来就是平台专有的，强行共用一套 UI 框架不会带来复用，只会让两边都难调试。共享的是产品行为与参数口径，不是同一份代码。
 
-1. **系统回环会保留原声。** Windows 没有 macOS 的 `mutedWhenTapped`，`WasapiLoopbackCapture` 只是复制一份正在播放的音频，原设备仍会出声。要彻底避免重复，使用 VB-CABLE 一类虚拟声卡走「采集设备」模式，或使用「按 App 采集」并按正确路由配置。
-2. **采集端点不能同时作为输出。** 系统回环采的是端点混音，如果把某一路输出指到正在采集的端点，会形成回路，轻则音量叠加，重则啸叫。程序会在启动时拦下这种配置，并在卡片上标红说明。
+## Windows 上必须知道的三件事
+
+### 1. 系统回环会保留原声
+
+Windows 没有 macOS 的 `mutedWhenTapped`。`WasapiLoopbackCapture` 只是复制一份端点混音，原设备仍会出声。要彻底避免“多出来的一遍”，有三种做法：
+
+- **虚拟声卡 +「采集设备」模式（推荐）**：装 VB-CABLE / VoiceMeeter，把播放器输出指到 CABLE Input，DuoCast 从 CABLE Output 采集。系统默认输出可以停在一个不出声的端点，两个耳机才是唯一声源。
+- **按 App 采集 + 正确路由**：只抓目标 App 的进程回环，并把该 App 的输出端点指到不会被听到的虚拟端点或中转端点。
+- **进阶：中转端点**：v0.1.4 支持在 `settings.json` 里配置 `relayDeviceId`，开始分发时把系统默认输出临时搬到不出声的中转端点，停止或退出时恢复；运行中默认被改走会自动切回。这个值不能填成你要出声的输出端点，否则会形成回路。
+
+如果这些都不做，就接受主设备同时出声——这是 WASAPI 回环的协议行为，不是实现缺陷。
+
+### 2. 采集端点不能同时作为输出
+
+系统回环采的是端点混音。如果把某一路输出指到正在采集的端点，会形成回路，轻则音量叠加，重则啸叫。程序会在启动时拦下这种配置，并在卡片上标红说明。
+
+### 3. 两副蓝牙耳机通常不能同时出声
+
+蓝牙经典音频（A2DP）在同一个控制器上通常只维持一路活动音频流。第二副无线耳机建议配 USB 蓝牙音频发射器（系统里就是一个普通 USB 声卡），或改用有线 / USB 声卡。这不是 DuoCast 的限制，系统自带的「多输出设备」同样做不到。
+
+## 实现原理
+
+```mermaid
+flowchart LR
+  S[系统声音 / 指定 App / 本地文件] --> C[采集与解码]
+  C --> F[float32 立体声]
+  F --> A[通道 A<br/>重采样 → EQ → 增益 → 延迟]
+  F --> B[通道 B<br/>重采样 → EQ → 增益 → 延迟]
+  F --> C3[通道 C<br/>重采样 → EQ → 增益 → 延迟]
+  A --> OA[输出端点 A]
+  B --> OB[输出端点 B]
+  C3 --> OC[输出端点 C]
+```
+
+- **每路独立时钟**：每个输出端点按自己的设备时钟拉数据。读步长同时承担重采样和漂移修正：`源采样率 / 设备采样率 × (1 + 漂移修正)`。所以 44.1 kHz 文件送到 48 kHz 耳机、96 kHz 扬声器都能同时跑，不需要共享一个重采样器。
+- **环形缓冲 + ASRC**：每路一个环形缓冲，目标水位 Windows 默认 60 ms、macOS 默认 50 ms；控制器按毫秒误差修正 ±0.2%，足够长期拉住水位，又听不出音高变化。
+- **EQ 在增益之前**：滤波器系数只跟频率和 dB 有关，与音量无关。放在增益前，调音量不会改变频响曲线，也不会重算系数。系数整组原子替换，避免音频线程读到“半新半旧”的系数导致爆音。
+- **热插拔不重建引擎**：设备增删由事件监听 + 350 ms 去抖处理，掉线只断那一路，空槽位运行中直接接管；改变通道数才需要重建通道数组，因此会停止分发。
+- **自检看帧数**：`--probe-outputs` 与界面按钮都统计真实渲染回调帧数，不把 `Start()` 的返回值当成“有声”。
+
+## 源码与构建
+
+```text
+duocast/
+├─ duocast-mac/   macOS 客户端（SwiftUI + CoreAudio，完整源码）
+├─ duocast/       Windows 客户端（C# / .NET 8 / WPF / NAudio）
+├─ beam/          跨网络中转传文件的实验工具（Go），与本产品解耦
+├─ docs/          研究笔记、实验记录与界面截图
+└─ README.md
+```
+
+仓库中的 `duocast/` 是 Windows 端的早期基线；v0.1.4 的完整源码、补丁与 SBOM 随 Release 的 [DuoCast-v0.1.4-source.zip](https://github.com/Meteorkid/duocast/releases/download/v0.1.4-windows/DuoCast-v0.1.4-source.zip) 提供。后续版本会同步回 `duocast/`。
+
+### macOS
+
+需要 macOS 14.2+ 与 Xcode 命令行工具：
+
+```bash
+cd duocast-mac
+./build.sh
+open build/DuoCast.app
+```
+
+### Windows
+
+需要 .NET 8 SDK。使用 v0.1.4 源码包：
+
+```powershell
+dotnet build -c Release
+dotnet test -c Release
+```
 
 ## Release 命名
 
@@ -104,60 +217,41 @@ DuoCast v<版本> — Windows (x64, portable)
 
 | Release | 平台 | 说明 |
 | --- | --- | --- |
-| [DuoCast v0.1.0 — macOS (Apple Silicon)](https://github.com/Meteorkid/duocast/releases/tag/v0.1.0) | macOS | 首个可运行版本 |
+| [DuoCast v0.1.4 — Windows (x64, portable)](https://github.com/Meteorkid/duocast/releases/tag/v0.1.4-windows) | Windows | 当前 Latest；便携包 + 完整源码 + SHA256SUMS + SBOM |
 | [DuoCast v0.1.1 — macOS (Apple Silicon)](https://github.com/Meteorkid/duocast/releases/tag/v0.1.1) | macOS | 补上应用图标 |
-| [DuoCast v0.1.4 — Windows (x64, portable)](https://github.com/Meteorkid/duocast/releases/tag/v0.1.4-windows) | Windows | 自包含便携包，含完整源码与校验文件 |
+| [DuoCast v0.1.0 — macOS (Apple Silicon)](https://github.com/Meteorkid/duocast/releases/tag/v0.1.0) | macOS | 首个可运行版本 |
 
-Tag 是创建时的历史标识，已经发布的 tag 不移动；Release 标题负责把平台和架构说清楚。后续新版本建议统一使用 `v<版本>-macos` / `v<版本>-windows` 的 tag 格式。
-
-## 仓库结构
-
-```text
-duocast/
-├─ duocast-mac/          macOS 客户端（SwiftUI + CoreAudio）
-├─ duocast/              Windows 客户端（C# / .NET 8 / WPF / NAudio）
-├─ beam/                 跨网络中转传文件的实验工具（Go），与本产品解耦
-├─ docs/                 研究笔记与实验记录
-└─ README.md
-```
-
-Windows v0.1.4 的完整源码当前也随 Release 提供（[DuoCast-v0.1.4-source.zip](https://github.com/Meteorkid/duocast/releases/download/v0.1.4-windows/DuoCast-v0.1.4-source.zip)）；迁移分支合并后，源码会落在 `duocast/` 目录。
-
-## 从源码构建
-
-### macOS
-
-需要 macOS 14.2+ 与 Xcode 命令行工具：
-
-```bash
-cd duocast-mac
-./build.sh
-open build/DuoCast.app
-```
-
-### Windows
-
-需要 .NET 8 SDK。使用 v0.1.4 源码包时：
-
-```powershell
-dotnet build DuoCast.sln -c Release
-dotnet test DuoCast.sln -c Release
-```
+Tag 是创建时的历史标识，已经发布的 tag 不移动；Release 标题和资产名负责把平台、架构说清楚。后续新版本建议统一使用 `v<版本>-macos` / `v<版本>-windows` 的 tag 格式。
 
 ## 已知限制
 
-1. **两副蓝牙耳机不能同时出声**。蓝牙经典音频（A2DP）在同一控制器上通常只维持一路活动音频流。第二副无线耳机建议配 USB 蓝牙音频发射器，或改用有线 / USB 声卡。
+1. **两副蓝牙耳机不能同时出声**。A2DP 在同一控制器上通常只维持一路活动音频流；第二副请用 USB 蓝牙发射器或有线 / USB 声卡。
 2. **通道上限 3**。每多一路就多一个实时输出单元、一套 EQ 和一条重采样路径。
 3. **增删通道会停止分发**。设备热插拔可以在运行中接管，但改变通道数需要重建引擎的通道数组。
 4. **Windows 包未签名**。当前没有 Authenticode 证书，SmartScreen 会提示风险；请从本仓库 Release 下载并核对 SHA256。
 5. **macOS 包未公证**。当前为 ad-hoc 签名，首次打开需要右键 →「打开」。
 6. **Windows 按 App 采集有版本门槛**。需要 Windows 10 Build 20348+ 或 Windows 11；版本不足时该入口会置灰并说明原因。
+7. **Windows 系统回环保留原声**。这是 WASAPI 的协议行为，彻底消掉需要虚拟声卡、按 App 采集或中转端点，见上文。
+8. **均衡器是立体声联动**。同一声道的 L / R 用同一组系数，没有做左右耳独立 EQ。
+
+## 常见问题
+
+| 现象 | 先检查 |
+| --- | --- |
+| 点了开始，但没有声音 | 那一路的设备是否选对、通道增益是否被拉低、系统是否把该端点静音 |
+| 系统声音有回声 / 多一遍 | Windows 回环原声未消掉；改用采集设备模式、按 App 采集或中转端点 |
+| 第二副蓝牙耳机没声 | A2DP 单流限制；换 USB 蓝牙发射器或有线耳机 |
+| 两路有先后 | 延迟加在有线 / 内置扬声器那一路，不要加在蓝牙上 |
+| 电平一直是 0，但显示运行中 | 检查采集端点是否跟默认输出一致；Windows v0.1.4 会自动跟随，仍为 0 时看日志 |
+| 关窗后找不到应用 | 应用还在托盘 / 菜单栏；用全局快捷键或右键菜单唤回 |
+| macOS 提示“已损坏” | 右键 →「打开」，或执行 `xattr -dr com.apple.quarantine` |
+| Windows 提示 SmartScreen | 「更多信息」→「仍要运行」；先核对 SHA256 |
 
 ## 文档
 
 - macOS 实现细节、踩坑记录与实测数据：[duocast-mac/README.md](duocast-mac/README.md)
 - Windows 功能对齐规格：[duocast/PARITY-SPEC.md](duocast/PARITY-SPEC.md)
-- 版本说明与发布检查：[docs/](docs/)
+- 版本说明、实验记录与截图：[docs/](docs/)
 
 ## 许可证
 
