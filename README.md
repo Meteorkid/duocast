@@ -116,6 +116,26 @@ Windows 版默认常驻托盘，关闭窗口不会退出。配置在 `%AppData%\
 
 标题栏的「输出自检」会先逐个打开每一路 0.8 秒，再把所有端点同时打开 1.2 秒，逐路报告实际渲染帧数。它回答的是“这个端点真的在拉数据吗”，而不是“API 有没有返回成功”。蓝牙链路被系统挂起时，单元照样能启动，然后一次回调都不来——这正是“界面在跑、耳机没声”的常见成因。
 
+### 命令行速查（Windows）
+
+```powershell
+DuoCast.exe --system                         # 分发系统声音
+DuoCast.exe --play "D:\music.wav" --channels 3
+DuoCast.exe --tap-apps 1234,5678             # 只采这两个进程
+DuoCast.exe --probe-outputs                  # 端点自检：先逐个，再全部同时打开
+DuoCast.exe --quit                           # 优雅退出，并恢复默认输出
+$env:DUOCAST_DEBUG=1; DuoCast.exe --system   # 每秒输出一行 metrics
+```
+
+`DUOCAST_DEBUG=1` 的 metrics 会同时给出每路峰值、累计欠载、漂移 ppm 和缓冲水位，例如：
+
+```text
+metrics peak A 0.1560 B 0.1040 C 0.0600 | underrun A 0.0 B 0.0 C 0.0 ms |
+drift A +0.0ppm B +0.0ppm C +0.0ppm | buffered A 60.0 B 60.0 C 60.0 / 60 ms | mute unavailable
+```
+
+macOS 的 `--play`、`--system`、`--channels`、`--tap-apps`、`--probe-outputs` 与 Windows 同名同义，详见 [macOS README](duocast-mac/README.md)。
+
 ## 两个平台的差异
 
 | 项 | macOS | Windows |
@@ -200,8 +220,8 @@ open build/DuoCast.app
 需要 .NET 8 SDK。使用 v0.1.4 源码包：
 
 ```powershell
-dotnet build -c Release
-dotnet test -c Release
+dotnet build DuoCast.sln -c Release
+dotnet test DuoCast.sln -c Release
 ```
 
 ## Release 命名
@@ -217,9 +237,11 @@ DuoCast v<版本> — Windows (x64, portable)
 
 | Release | 平台 | 说明 |
 | --- | --- | --- |
-| [DuoCast v0.1.4 — Windows (x64, portable)](https://github.com/Meteorkid/duocast/releases/tag/v0.1.4-windows) | Windows | 当前 Latest；便携包 + 完整源码 + SHA256SUMS + SBOM |
+| [DuoCast v0.1.4 — Windows (x64, portable)](https://github.com/Meteorkid/duocast/releases/tag/v0.1.4-windows) | Windows | 当前 Latest；三路布局、按 App 采集、状态机与自动重连、57 个单测、SBOM + 完整源码 |
 | [DuoCast v0.1.1 — macOS (Apple Silicon)](https://github.com/Meteorkid/duocast/releases/tag/v0.1.1) | macOS | 补上应用图标 |
 | [DuoCast v0.1.0 — macOS (Apple Silicon)](https://github.com/Meteorkid/duocast/releases/tag/v0.1.0) | macOS | 首个可运行版本 |
+
+v0.1.4 的 Release 构建为 0 警告 / 0 错误，57 个 Core 单测全部通过，依赖漏洞扫描无已知漏洞；具体验证记录见 Release 页。
 
 Tag 是创建时的历史标识，已经发布的 tag 不移动；Release 标题和资产名负责把平台、架构说清楚。后续新版本建议统一使用 `v<版本>-macos` / `v<版本>-windows` 的 tag 格式。
 
