@@ -144,7 +144,7 @@ macOS 的 `--play`、`--system`、`--channels`、`--tap-apps`、`--probe-outputs
 | 音频输出 | CoreAudio `AUHAL`，每路一个 AudioUnit | NAudio `WasapiOut`，每路一个渲染流 |
 | 系统声音采集 | CoreAudio Process Tap，不需要虚拟声卡 | WASAPI 回环，零配置可听，但原设备仍会出声 |
 | 避免原声重复 | `mutedWhenTapped`，采集期间自动静音源进程 | 需用虚拟声卡 +「采集设备」模式，或按 App 采集并正确路由 |
-| 按 App 采集 | 支持，按 bundle ID 归并进程对象；共享进程有标注 | 支持，使用进程回环（含进程树）；要求 Windows 10 Build 20348+ 或 Windows 11 |
+| 按 App 采集 | 支持，按 bundle ID 归并同一 App 的多个进程 | 支持，使用进程回环（含进程树）；要求 Windows 10 Build 20348+ 或 Windows 11 |
 | 额外输入源 | 本地文件 | 采集设备、本地文件 |
 | 设备热插拔 | CoreAudio 属性监听，350 ms 去抖 | `IMMNotificationClient`，350 ms 去抖 |
 | 通道上限 | 3 | 3 |
