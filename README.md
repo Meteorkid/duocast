@@ -62,7 +62,7 @@ Windows v0.1.4 是当前的最新 Release，自包含便携包，不需要另外
 | **每路独立参数** | 音量 0–120%、静音、延迟 0–300 ms、10 段均衡（31 Hz–16 kHz，±12 dB） |
 | **10 段均衡** | RBJ peaking biquad，Q ≈ 1.41；平直 / 低频 / 人声 / 高频四组预设，支持旁通 |
 | **多种输入源** | macOS：系统声音、本地文件；Windows：系统回环、采集设备、本地文件 |
-| **按 App 采集** | 只把选中的 App 分出去，微信提示音、系统音效不跟着跑；macOS 还可每 App 单独调音量 |
+| **按 App 采集** | 只把选中的 App 分出去，微信提示音、系统音效不跟着跑；macOS 按 App（bundle ID）选择，Windows 按进程树选择 |
 | **设备记忆** | 按设备 ID 记住音量、延迟和 EQ；换回同一副耳机自动恢复 |
 | **设备热插拔** | 350 ms 去抖；插上自动接管空槽，拔掉只断那一路，其余继续 |
 | **常驻控制** | 菜单栏 / 托盘图标、全局快捷键、关窗口不退出 |
@@ -134,7 +134,7 @@ metrics peak A 0.1560 B 0.1040 C 0.0600 | underrun A 0.0 B 0.0 C 0.0 ms |
 drift A +0.0ppm B +0.0ppm C +0.0ppm | buffered A 60.0 B 60.0 C 60.0 / 60 ms | mute unavailable
 ```
 
-macOS 的 `--play`、`--system`、`--channels`、`--tap-apps`、`--probe-outputs` 与 Windows 同名同义，详见 [macOS README](duocast-mac/README.md)。
+macOS 的 `--play`、`--system`、`--channels`、`--tap-apps`、`--probe-outputs` 与 Windows 同名；`--tap-apps` 的参数格式不同：macOS 用 bundle ID，Windows 用 PID。详见 [macOS README](duocast-mac/README.md)。
 
 ## 两个平台的差异
 
@@ -144,11 +144,13 @@ macOS 的 `--play`、`--system`、`--channels`、`--tap-apps`、`--probe-outputs
 | 音频输出 | CoreAudio `AUHAL`，每路一个 AudioUnit | NAudio `WasapiOut`，每路一个渲染流 |
 | 系统声音采集 | CoreAudio Process Tap，不需要虚拟声卡 | WASAPI 回环，零配置可听，但原设备仍会出声 |
 | 避免原声重复 | `mutedWhenTapped`，采集期间自动静音源进程 | 需用虚拟声卡 +「采集设备」模式，或按 App 采集并正确路由 |
-| 按 App 采集 | 支持，按进程对象匹配；可每 App 单独调音量 | 支持，使用进程回环；要求 Windows 10 Build 20348+ 或 Windows 11 |
+| 按 App 采集 | 支持，按 bundle ID 归并进程对象；共享进程有标注 | 支持，使用进程回环（含进程树）；要求 Windows 10 Build 20348+ 或 Windows 11 |
 | 额外输入源 | 本地文件 | 采集设备、本地文件 |
 | 设备热插拔 | CoreAudio 属性监听，350 ms 去抖 | `IMMNotificationClient`，350 ms 去抖 |
 | 通道上限 | 3 | 3 |
 | 分发方式 | `.app`（ad-hoc 签名） | 便携 zip（未签名） |
+
+> macOS 的 `duocast-mac/README.md` 还记录了「每 App 独立音量」与「设备音量滑块」，但截至 v0.1.1 的源码与安装包中没有对应实现；本页只列已发布能力。
 
 两个平台是**独立实现**：音频设备层本来就是平台专有的，强行共用一套 UI 框架不会带来复用，只会让两边都难调试。共享的是产品行为与参数口径，不是同一份代码。
 
