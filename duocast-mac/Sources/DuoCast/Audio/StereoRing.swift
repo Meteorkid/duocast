@@ -1,11 +1,16 @@
+import DuoCastRing
 import Foundation
 
 /// 交错立体声（L,R,L,R…）float32 环形缓冲。
 ///
 /// 写入端：文件泵线程 / 采集线程；读取端：CoreAudio 渲染线程。
-/// 这里用一把 NSLock 保护整块拷贝——和 Windows 版一样的取舍：
-/// 每次操作是一条连续的标量循环，锁持有时间在微秒级，
-/// 再靠 2 秒容量把「写满 / 读空」的概率压到可忽略。
+///
+/// v0.2 起底层换成 C11 原子实现的单生产者 / 单消费者环：
+/// 写端整块写完再用 release 语义发布 `written`，读端 acquire 一次快照，
+/// 两端都不加锁——渲染线程不再可能被采集线程的锁挡住，也就不会因为
+/// 「界面线程恰好抢到锁」而在回调里抖动甚至欠载。
+///
+/// 容量仍是 2 秒：写满/读空的概率靠容量压到可忽略，而不是靠加锁。
 final class StereoRing {
 
     struct ReadResult {
@@ -13,40 +18,28 @@ final class StereoRing {
         var underrunFrames: Int
     }
 
-    private var buffer: [Float]
-    private let capacityFrames: Int
-    private let mask: Int
-    private let lock = NSLock()
-    private var written: Int64 = 0
+    private let ring: OpaquePointer
 
     init(capacityFrames: Int) {
-        var capacity = 1
-        while capacity < capacityFrames {
-            capacity <<= 1
+        let requested = UInt32(max(2, min(capacityFrames, Int(UInt32.max))))
+
+        guard let created = dc_ring_create(requested) else {
+            fatalError("无法分配 \(capacityFrames) 帧的环形缓冲")
         }
 
-        self.capacityFrames = capacity
-        self.mask = capacity - 1
-        self.buffer = [Float](repeating: 0, count: capacity * 2)
+        ring = created
     }
 
-    var capacity: Int { capacityFrames }
+    deinit {
+        dc_ring_destroy(ring)
+    }
 
     var totalWritten: Int64 {
-        lock.lock()
-        defer { lock.unlock() }
-        return written
+        Int64(bitPattern: dc_ring_written(ring))
     }
 
     func reset() {
-        lock.lock()
-        defer { lock.unlock() }
-
-        for index in buffer.indices {
-            buffer[index] = 0
-        }
-
-        written = 0
+        dc_ring_reset(ring)
     }
 
     func write(_ samples: [Float], frames: Int) {
@@ -60,25 +53,7 @@ final class StereoRing {
 
     func write(_ samples: UnsafePointer<Float>, frames: Int) {
         guard frames > 0 else { return }
-
-        lock.lock()
-        defer { lock.unlock() }
-
-        var count = frames
-        var offset = 0
-
-        if count > capacityFrames {
-            offset = count - capacityFrames
-            count = capacityFrames
-        }
-
-        for frame in 0..<count {
-            let slot = Int((written + Int64(frame)) & Int64(mask))
-            buffer[slot * 2] = samples[(offset + frame) * 2]
-            buffer[slot * 2 + 1] = samples[(offset + frame) * 2 + 1]
-        }
-
-        written += Int64(count)
+        dc_ring_write(ring, samples, UInt32(frames))
     }
 
     /// 从 start（帧，可为小数）开始按 step 步进读取，线性插值。
@@ -89,38 +64,15 @@ final class StereoRing {
         into output: UnsafeMutablePointer<Float>,
         frames: Int
     ) -> ReadResult {
-        lock.lock()
-        defer { lock.unlock() }
-
-        var position = start
-        var underruns = 0
-        let lastValid = written - 1
-        let oldestValid = written - Int64(capacityFrames)
-
-        for frame in 0..<frames {
-            let base = Int64(position.rounded(.down))
-            let fraction = Float(position - Double(base))
-
-            if base > lastValid - 1 || base < oldestValid {
-                output[frame * 2] = 0
-                output[frame * 2 + 1] = 0
-                underruns += 1
-            } else {
-                let first = Int(base & Int64(mask))
-                let second = Int((base + 1) & Int64(mask))
-
-                let left0 = buffer[first * 2]
-                let right0 = buffer[first * 2 + 1]
-                let left1 = buffer[second * 2]
-                let right1 = buffer[second * 2 + 1]
-
-                output[frame * 2] = left0 + (left1 - left0) * fraction
-                output[frame * 2 + 1] = right0 + (right1 - right0) * fraction
-            }
-
-            position += step
+        guard frames > 0 else {
+            return ReadResult(endPosition: start, underrunFrames: 0)
         }
 
-        return ReadResult(endPosition: position, underrunFrames: underruns)
+        let result = dc_ring_read(ring, start, step, output, UInt32(frames))
+
+        return ReadResult(
+            endPosition: result.end_position,
+            underrunFrames: Int(result.underrun_frames)
+        )
     }
 }

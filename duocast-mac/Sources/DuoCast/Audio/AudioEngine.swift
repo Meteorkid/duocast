@@ -4,6 +4,7 @@ import Foundation
 enum InputSourceKind {
     case file
     case system
+    case device
 }
 
 /// 音频引擎：一路输入 → N 路独立输出通道。
@@ -33,6 +34,7 @@ final class AudioEngine {
 
     private var fileSource: FileSource?
     private var systemSource: SystemTapSource?
+    private var deviceSource: AudioDeviceSource?
 
     /// 通道名用 A / B / C …，与界面上的标记一致。
     static func channelLabel(_ index: Int) -> String {
@@ -133,6 +135,45 @@ final class AudioEngine {
         onLog?("已开始分发系统声音（\(tap.scopeDescription)）· \(Int(sourceRate)) Hz / \(tap.channelCount) ch → \(channels.count) 路")
     }
 
+    // MARK: - 采集设备
+
+    /// 把一块输入设备当作分发源。适合调音台、USB 声卡、虚拟声卡这类「声音已经进到某条输入」的场景。
+    func startDeviceInput(device: AudioDevice, devices: [AudioDevice?]) throws {
+        stop()
+        try ensureChannelCount(devices.count)
+
+        let source = try AudioDeviceSource(device: device)
+
+        startChannels(sourceRate: source.sampleRate, devices: devices)
+
+        if channels.filter({ $0.isRunning }).isEmpty {
+            source.stop()
+            let reason = channelFailures.values.first ?? "没有可用的输出端点"
+            throw AudioError.setupFailed(reason)
+        }
+
+        source.onBuffer = { [weak self] samples, frames in
+            guard let self else { return }
+            for channel in self.channels {
+                channel.push(samples, frames: frames)
+            }
+        }
+
+        do {
+            try source.start()
+        } catch {
+            for channel in channels { channel.stop() }
+            throw error
+        }
+
+        deviceSource = source
+        sourceKind = .device
+        isRunning = true
+        sourceDescription = "采集设备：\(device.name)"
+
+        onLog?("已开始分发采集设备「\(device.name)」· \(Int(source.sampleRate)) Hz / \(source.channelCount) ch → \(channels.count) 路")
+    }
+
     // MARK: - 运行中接管
 
     /// 运行中给某一路接上新设备（热插拔自动接管）。其他通道不受影响。
@@ -144,6 +185,17 @@ final class AudioEngine {
 
         try channel.start(device: device, sourceRate: sourceRate)
         dcLog("channel \(Self.channelLabel(index)) attached to \(device.name)")
+    }
+
+    /// 重连：先停再起。用于「单元在运行但完全没有数据流」的挂起状态。
+    func reconnect(device: AudioDevice, at index: Int) throws {
+        guard channels.indices.contains(index) else { return }
+
+        let channel = channels[index]
+        channel.stop()
+        try channel.start(device: device, sourceRate: sourceRate)
+        channelFailures.removeValue(forKey: index)
+        dcLog("channel \(Self.channelLabel(index)) reconnected to \(device.name)")
     }
 
     /// 运行中断开某一路（设备被拔掉）。只停这一路，别的不动。
@@ -165,6 +217,9 @@ final class AudioEngine {
 
         systemSource?.stop()
         systemSource = nil
+
+        deviceSource?.stop()
+        deviceSource = nil
 
         for channel in channels { channel.stop() }
 

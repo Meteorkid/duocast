@@ -12,6 +12,21 @@ final class TenBandEQ {
     static let maxGainDb = 12.0
     static let frequencies: [Double] = [31, 62, 125, 250, 500, 1_000, 2_000, 4_000, 8_000, 16_000]
 
+    /// 与 Windows 版完全一致的四组预设（数值对不上会让两边的「低频」听起来不是一回事）。
+    struct Preset: Identifiable {
+        let name: String
+        let gains: [Double]
+
+        var id: String { name }
+    }
+
+    static let presets: [Preset] = [
+        Preset(name: "平直", gains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
+        Preset(name: "低频", gains: [6, 5, 3, 1, 0, 0, 0, 0, 0, 0]),
+        Preset(name: "人声", gains: [-3, -2, -1, 0, 1, 2, 3, 2, 1, 0]),
+        Preset(name: "高频", gains: [0, 0, 0, 0, -1, 0, 1, 2, 4, 5])
+    ]
+
     private static let q = 1.41
 
     private final class Coefficients {

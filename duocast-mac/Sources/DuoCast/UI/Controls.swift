@@ -229,6 +229,45 @@ struct SettingsPanel: View {
                 .frame(height: 1)
                 .padding(.vertical, 10)
 
+            Text("缓冲与漂移补偿")
+                .font(.system(size: 10.5))
+                .foregroundStyle(Color(hex: 0x7A746C))
+                .padding(.bottom, 6)
+
+            Picker("目标缓冲", selection: $model.bufferMs) {
+                ForEach([40.0, 50.0, 60.0, 80.0, 120.0], id: \.self) { value in
+                    Text("\(Int(value)) ms").tag(value)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+
+            Text("缓冲越大越抗卡顿，代价是延迟更高；每路按自己的时钟读取，改完立即生效。")
+                .font(.system(size: 10))
+                .foregroundStyle(Theme.textMuted)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 5)
+
+            Toggle(isOn: $model.driftCompensation) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("ASRC 时钟漂移补偿")
+                        .font(.system(size: 12))
+                        .foregroundStyle(Theme.textPrimary)
+
+                    Text("按缓冲水位微调读取步长，避免几路越放越不同步；关掉后只做固定比率重采样")
+                        .font(.system(size: 10))
+                        .foregroundStyle(Theme.textMuted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .toggleStyle(.checkbox)
+            .padding(.top, 8)
+
+            Rectangle()
+                .fill(Theme.hairline)
+                .frame(height: 1)
+                .padding(.vertical, 10)
+
             Button {
                 model.revealSettingsFile()
             } label: {

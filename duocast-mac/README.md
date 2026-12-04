@@ -6,7 +6,7 @@
 
 这是原生 macOS 版本：SwiftUI 界面 + CoreAudio 多输出（每路一个 AUHAL）+ CoreAudio Process Tap 采集系统音频。与仓库里的 Windows 版（C# / WPF / NAudio）并列为两个独立工程——音频设备层本来就是平台专有的，强行共用一套 UI 框架得不到复用，反而让两边都难调试。
 
-**当前状态**：可运行。两种输入源（系统声音 / 本地文件）均在本机实测通过；通道数可由界面增减，默认 2 路、上限 3 路（有线 + 蓝牙 + 内置扬声器），三路并发实测零欠载。
+**当前状态**：可运行。三种输入源（系统声音 / 采集设备 / 本地文件）均已接入；通道数可由界面增减，默认 2 路、上限 3 路（有线 + 蓝牙 + 内置扬声器），三路并发实测零欠载。v0.2 起补齐了无锁环形缓冲、缓冲 / ASRC 设置、每路 EQ 预设、自动重连状态机、采集设备输入与 SwiftPM 测试 + macOS CI。
 
 ---
 
@@ -18,7 +18,12 @@
 | 音频输出 | NAudio `WasapiOut`，每路一个渲染流 | CoreAudio `AUHAL`（`kAudioUnitSubType_HALOutput`），每路一个 AudioUnit |
 | 通道数 | 2 | 默认 2，可增删，上限 3 |
 | 系统音频采集 | WASAPI 回环，**原声会再放一遍**，必须配 VB-CABLE | CoreAudio Process Tap（`AudioHardwareCreateProcessTap`），不需要虚拟声卡；采集期间由 tap 静音源进程，不重复出声；可只采指定 App |
-| 输入源（当前） | 系统音频 / 采集设备 / 本地文件 | 系统声音 / 本地文件 |
+| 输入源（当前） | 系统音频 / 采集设备 / 本地文件 | 系统声音 / 采集设备 / 本地文件 |
+| 无锁环形缓冲 | 有（Interlocked 索引） | v0.2 起有（C11 原子 SPSC，无锁） |
+| 缓冲 / ASRC 设置 | 高级设置里可选 | v0.2 起设置面板里可选目标缓冲 + 漂移补偿开关 |
+| EQ 预设 | 四组（平直 / 低频 / 人声 / 高频） | v0.2 起四组，数值与 Windows 一致，按通道套用 |
+| 自动重连 | 有状态机 | v0.2 起有（1/2/5/10/30 s 退避，最多 5 次） |
+| 测试 / CI | 70 个单测 + GitHub Actions | v0.2 起 SwiftPM 测试 + macOS CI（`swift test`） |
 | 虚拟端点 | 无此概念 | 必须过滤掉 `transport == virtual` 的系统端点，否则绑定会卡死（见第 5 节） |
 | 设备热插拔 | 3 秒轮询 | `AudioObjectAddPropertyListenerBlock`，350 ms 去抖，运行中直接接管 |
 
@@ -28,34 +33,37 @@
 
 ```
 duocast-mac/
-├─ Package.swift                 SwiftPM 可执行目标（macOS 14.2+）
+├─ Package.swift                 SwiftPM：可执行目标 + C 环形缓冲 + 测试目标（macOS 14.2+）
 ├─ build.sh                      打包成 build/DuoCast.app
 ├─ AppIcon.icns                 应用图标（由 scripts/make-icon.sh 生成，改设计别手改它）
 ├─ scripts/
 │  ├─ make-icon.swift           用 CoreGraphics 画 1024 底图
 │  └─ make-icon.sh              缩成十档尺寸并打包成 .icns
+├─ Tests/DuoCastTests/           StereoRingTests、TenBandEQTests（`swift test`）
+├─ Sources/DuoCastRing/          C11 原子 SPSC 交错立体声环形缓冲（include/DuoCastRing.h + .c）
 └─ Sources/DuoCast/
    ├─ DuoCastApp.swift           @main + 激活策略
-   ├─ AppModel.swift             界面 ↔ 引擎的桥，20 Hz 指标刷新，输出通道增删
+   ├─ AppModel.swift             界面 ↔ 引擎的桥，20 Hz 指标刷新，通道增删、自动重连
    ├─ AudioDeviceWatcher.swift   端点增删 / 默认输出变更监听，350 ms 去抖
    ├─ AudioProcesses.swift       HAL 音频进程枚举，按 App 采集的进程对象解析
-   ├─ DeviceSettingsStore.swift  按设备 UID 记忆音量/延迟/EQ，JSON 持久化
+   ├─ DeviceSettingsStore.swift  按设备 UID 记忆音量/延迟/EQ，全局缓冲与采集设备设置
    ├─ MenuBar.swift              菜单栏状态项、Dock 菜单、全局快捷键（Carbon）
    ├─ OutputProbe.swift          `--probe-outputs` 自检：端点有没有真的在拉数据
    ├─ Theme.swift                与 Windows 版共用的色板
    ├─ Log.swift                  DUOCAST_DEBUG=1 时才输出
    ├─ Audio/
-   │  ├─ AudioDevices.swift      HAL 端点枚举、传输类型、默认设备
+   │  ├─ AudioDevices.swift      HAL 端点枚举（输出 / 输入）、传输类型、默认设备
    │  ├─ OutputChannel.swift     AUHAL 输出单元 + 环形缓冲 + 增益 + 漂移补偿
-   │  ├─ TenBandEQ.swift         10 段 RBJ peaking biquad（与 C# 版同参数）
-   │  ├─ StereoRing.swift        交错立体声环形缓冲 + 线性插值
+   │  ├─ TenBandEQ.swift         10 段 RBJ peaking biquad + 四组预设（与 C# 版同参数）
+   │  ├─ StereoRing.swift        无锁环形缓冲的 Swift 包装（C11 原子）
    │  ├─ FileSource.swift        AVAudioFile 解码 + 按真实时间喂数据
+   │  ├─ DeviceInputSource.swift 采集设备输入（AUHAL 输入侧 → 交错立体声）
    │  ├─ SystemTapSource.swift   系统音频采集（Process Tap + 私有聚合设备）
-   │  └─ AudioEngine.swift       一路输入 → 多路输出（文件 / 系统声音两种源）
+   │  └─ AudioEngine.swift       一路输入 → 多路输出（文件 / 系统声音 / 采集设备）
    └─ UI/
-      ├─ ContentView.swift       标题栏 / 输入源 / 状态栏
-      ├─ ChannelCard.swift       单个通道卡（设备、音量、电平、10 段 EQ）
-      └─ Controls.swift          按钮样式、标记、竖向 EQ 滑块
+      ├─ ContentView.swift       标题栏 / 输入源（含采集设备选择）/ 状态栏
+      ├─ ChannelCard.swift       单个通道卡（设备、音量、电平、10 段 EQ + 预设）
+      └─ Controls.swift          按钮样式、标记、竖向 EQ 滑块、设置面板（缓冲 / ASRC）
 ```
 
 ---
@@ -450,8 +458,8 @@ DuoCast 把音频直接送进每个物理设备，不走「默认输出」这条
 ## 10. 已知限制
 
 1. **通道上限 3**。每多一路就多一个实时 AUHAL 单元 + 一套 EQ + 一条重采样路径，同时窗口要多占约 380 pt。上限写在 `AppModel.maxChannels`，改大之前要先确认屏幕宽度和 CPU 余量。
-2. **增删通道仍然会停分发**。设备热插拔能运行中接管，但改通道数本身要重建引擎的通道数组，中途做不到（AUHAL 单元的数在启动时固定）。
-3. **环形缓冲用 NSLock 保护**。现在是 N+1 个实时线程共享 N 把锁（tap 的 IOProc 写、N 个 AUHAL 渲染线程读），50 ms 缓冲下三路实测零欠载，但严格来说实时线程里不该有锁；彻底做法是每路一个无锁单生产者单消费者队列。
+2. **增删通道仍然会停分发**。设备热插拔能运行中接管，但改通道数本身要重建引擎的通道数组，中途做不到（AUHAL 单元的数在启动时固定）。Windows v0.1.6 已经支持原地增删，macOS 侧还要把「槽位索引 ↔ 引擎索引」拆成一层映射才能跟上。
+3. **无锁环形缓冲只在「单写单读」时成立**。v0.2 起每路是独立的 SPSC 环（C11 atomic，写端 release、读端 acquire），渲染线程不再取锁；但写端仍必须只有一个线程（文件泵 / tap IOProc / 采集回调三选一）。
 4. **记住的范围是有限的**：每台设备的音量/延迟/EQ、通道数、均衡总开关会记住；静音状态和输入源选择不记（理由见 5.2）。
 5. **选定 App 时，当下没有音频进程的会被跳过**：`AppTapMixer.prepare` 记进 `skippedBundleIDs` 并提示，其余照常混音；只有全部都没有进程才报错。列表在打开选择器时刷新，App 启停后需重新打开一次。
 6. **共享进程拆不到单个 App**：`com.apple.WebKit.GPU` 承载所有 WebKit 应用的音频，按 bundle ID 分组只能整体调——勾「网页音频」会同时影响 Safari、有道等所有内嵌浏览器。真要分开得按 WebKit 的内部子进程建 tap，未做。
@@ -470,3 +478,51 @@ DuoCast 把音频直接送进每个物理设备，不走「默认输出」这条
 3. 每台设备的 EQ 预设（「我这副耳机偏亮，常驻 −2 dB 高频」），现在只记了当次调好的曲线；
 4. 锁定采集目标而不是锁定 bundle：现在按 App 采，某些 App 会把音频交给 Helper 进程（Chrome、Electron 类），选中主 App 可能需要一并勾上它的 Helper；
 5. 「离开」的另一种定义：现在只处理锁屏/休眠，还可以按「闲置 N 分钟」停止。
+
+---
+
+## 12. 0.2 新增的六项
+
+这一版补的是与 Windows 侧对齐时缺的六块能力。
+
+### 12.1 采集设备输入
+
+`AudioDeviceSource` 用 AUHAL 的输入侧（`kAudioUnitSubType_HALOutput` + `EnableIO` 打开 element 1、关掉 element 0）把一块声卡 / 麦克风 / 虚拟声卡的输入接进分发。客户端格式是 float32 非交错，输入回调里 `AudioUnitRender` 取数据后下混成交错立体声；采样率用设备标称值，下游每路照旧做重采样与漂移补偿。
+
+界面：输入源第三段「采集设备」，右侧菜单按持久 UID 选输入端点，旁边显示 `采样率 · 声道数`；换设备时会先停止分发再切换。
+
+### 12.2 缓冲 / ASRC 设置
+
+设置面板新增「缓冲与漂移补偿」：目标缓冲 40 / 50 / 60 / 80 / 120 ms，ASRC 开关。改完立即下发到每一路，不需要重启分发；两者都写进 `settings.json`（`bufferMs` / `driftCompensation`）。
+
+### 12.3 每路 EQ 预设
+
+`TenBandEQ.presets` 的四组数值与 Windows 完全一致（平直 / 低频 / 人声 / 高频），通道卡片的均衡区多了预设按钮与「复位」。预设只作用于当前这一路——三副耳机频响不同，套同一个预设没有意义。
+
+### 12.4 自动重连状态机
+
+`AppModel.scheduleRecovery` 按 1 / 2 / 5 / 10 / 30 秒退避，最多 5 次。触发点有三处：
+
+- 启动时某一路 `channelFailures`；
+- 热插拔接管失败；
+- 运行中该路 `alive == false` 超过一个指标刷新周期（蓝牙被系统挂起时单元在跑但 HAL 不来拉数据）。
+
+重连时如果通道还在运行会先 `stop` 再 `start`（`AudioEngine.reconnect`），成功、停止、设备被拔掉都会清空计时器与计数。
+
+### 12.5 无锁环形缓冲
+
+新增 C target `DuoCastRing`：单生产者 / 单消费者，写端整块写完用 release 语义发布 `written`，读端 acquire 一次快照；线性插值与步长逻辑与原来的 Swift 版一致，`StereoRing` 保留原 API，只是底层换成 C11 原子。渲染线程不再拿 `NSLock`。
+
+### 12.6 测试工程与 CI
+
+```
+duocast-mac/Tests/DuoCastTests/
+├─ StereoRingTests.swift   正常读取 / 读空 / 回绕 / 插值 / 复位
+└─ TenBandEQTests.swift    预设数值、限幅、复位、静音输入、旁通
+```
+
+`.github/workflows/macos-ci.yml` 在 `macos-14` 上跑 `swift build` + `swift test --parallel`。
+
+> 工作流文件暂放在 `duocast-mac/ci/macos-ci.yml`：仓库 token 没有 `workflow` 权限，直接写 `.github/workflows/` 会被 GitHub 拒绝（404）。把它复制到 `.github/workflows/macos-ci.yml` 并提交一次即可启用。
+
+**验证状态（如实）**：这六项是在 Windows 工作机上写的，本机没有 Swift 工具链，**尚未编译、尚未在 macOS 上运行**。首次 `swift build` 与单测由 macOS CI 执行；采集设备输入、自动重连、缓冲档位还需要在有声卡的 Mac 上做实机验收。文档里前面各节的实测数据仍是 0.1.1 时代的结果，未被本轮改动覆盖。

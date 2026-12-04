@@ -1,0 +1,33 @@
+name: macOS CI
+
+on:
+  push:
+    paths:
+      - "duocast-mac/**"
+      - ".github/workflows/macos-ci.yml"
+  pull_request:
+    paths:
+      - "duocast-mac/**"
+      - ".github/workflows/macos-ci.yml"
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    name: Swift 构建与测试
+    runs-on: macos-14
+    defaults:
+      run:
+        working-directory: duocast-mac
+
+    steps:
+      - name: 检出
+        uses: actions/checkout@v4
+
+      - name: 工具链版本
+        run: swift --version
+
+      - name: 构建
+        run: swift build -c debug
+
+      - name: 单元测试
+        run: swift test --parallel

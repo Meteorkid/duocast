@@ -288,6 +288,25 @@ struct ChannelCard: View {
                     .foregroundStyle(model.eqEnabled ? Color(hex: 0x5F5A54) : Theme.warning)
             }
 
+            HStack(spacing: 5) {
+                ForEach(TenBandEQ.presets) { preset in
+                    Button(preset.name) {
+                        model.applyPreset(preset.gains, channel: index)
+                    }
+                    .buttonStyle(GhostButtonStyle())
+                    .font(.system(size: 10))
+                    .help("把「\(preset.name)」预设套到这一路")
+                }
+
+                Spacer()
+
+                Button("复位") {
+                    model.resetEqualizer(channel: index)
+                }
+                .buttonStyle(GhostButtonStyle())
+                .font(.system(size: 10))
+            }
+
             HStack(spacing: 0) {
                 ForEach(0..<TenBandEQ.bandCount, id: \.self) { band in
                     EqBandSlider(

@@ -36,6 +36,9 @@ final class DeviceSettingsStore {
         var hotKeyModifiers: Int?
         var hotKeyLabel: String?
         var stopOnLock: Bool?
+        var bufferMs: Double?
+        var driftCompensation: Bool?
+        var inputDeviceUID: String?
         var devices: [String: DeviceSettings]
     }
 
@@ -47,6 +50,9 @@ final class DeviceSettingsStore {
     private(set) var hotKeyModifiers: Int?
     private(set) var hotKeyLabel: String?
     private(set) var stopOnLock: Bool?
+    private(set) var bufferMs: Double?
+    private(set) var driftCompensation: Bool?
+    private(set) var inputDeviceUID: String?
 
     private var devices: [String: DeviceSettings] = [:]
     private var saveWork: DispatchWorkItem?
@@ -110,6 +116,24 @@ final class DeviceSettingsStore {
         scheduleSave()
     }
 
+    func setBufferMs(_ value: Double) {
+        guard bufferMs != value else { return }
+        bufferMs = value
+        scheduleSave()
+    }
+
+    func setDriftCompensation(_ enabled: Bool) {
+        guard driftCompensation != enabled else { return }
+        driftCompensation = enabled
+        scheduleSave()
+    }
+
+    func setInputDeviceUID(_ uid: String?) {
+        guard inputDeviceUID != uid else { return }
+        inputDeviceUID = uid
+        scheduleSave()
+    }
+
     /// 立即落盘。退出前调用，避免最后一秒内的改动丢掉。
     func saveNow() {
         saveWork?.cancel()
@@ -149,6 +173,9 @@ final class DeviceSettingsStore {
             hotKeyModifiers = document.hotKeyModifiers
             hotKeyLabel = document.hotKeyLabel
             stopOnLock = document.stopOnLock
+            bufferMs = document.bufferMs
+            driftCompensation = document.driftCompensation
+            inputDeviceUID = document.inputDeviceUID
             dcLog("settings: loaded \(devices.count) device(s) from \(fileURL.path)")
         } catch {
             // 文件坏了不该让应用起不来：退回到默认值，下一次写盘会覆盖它。
@@ -169,7 +196,7 @@ final class DeviceSettingsStore {
 
     private func write() {
         let document = Document(
-            version: 1,
+            version: 2,
             channelCount: channelCount,
             eqEnabled: eqEnabled,
             tapScope: tapScope,
@@ -178,6 +205,9 @@ final class DeviceSettingsStore {
             hotKeyModifiers: hotKeyModifiers,
             hotKeyLabel: hotKeyLabel,
             stopOnLock: stopOnLock,
+            bufferMs: bufferMs,
+            driftCompensation: driftCompensation,
+            inputDeviceUID: inputDeviceUID,
             devices: devices
         )
 

@@ -165,6 +165,36 @@ struct ContentView: View {
                         .foregroundStyle(Theme.textSecondary)
                 }
                 .toggleStyle(.checkbox)
+            } else if model.sourceMode == .device {
+                HStack(spacing: 8) {
+                    Menu {
+                        if model.inputDevices.isEmpty {
+                            Text("没有可用的输入设备")
+                        } else {
+                            ForEach(model.inputDevices) { device in
+                                Button {
+                                    model.selectInputDevice(device.uid)
+                                } label: {
+                                    if model.selectedInputUID == device.uid {
+                                        Label(device.displayName, systemImage: "checkmark")
+                                    } else {
+                                        Text(device.displayName)
+                                    }
+                                }
+                            }
+                        }
+                    } label: {
+                        Label(model.inputDevice?.name ?? "选择输入设备", systemImage: "mic")
+                    }
+                    .menuStyle(.borderlessButton)
+                    .fixedSize()
+
+                    if let device = model.inputDevice {
+                        Text("\(Int(device.sampleRate)) Hz · \(device.channels) ch")
+                            .font(Theme.monoSmall)
+                            .foregroundStyle(Theme.textQuiet)
+                    }
+                }
             } else {
                 CaptureScopeControl(model: model)
             }

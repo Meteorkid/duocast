@@ -9,6 +9,7 @@ import UniformTypeIdentifiers
 /// 本地文件保留为「没有播放器、只想验证链路」时的备用入口。
 enum SourceMode: String, CaseIterable, Identifiable {
     case system
+    case device
     case file
 
     var id: String { rawValue }
@@ -16,6 +17,7 @@ enum SourceMode: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .system: return "系统声音"
+        case .device: return "采集设备"
         case .file: return "音频文件"
         }
     }
@@ -62,6 +64,34 @@ final class AppModel: ObservableObject {
     @Published private(set) var slots: [OutputSlot] = [OutputSlot(), OutputSlot(volume: 52)]
 
     @Published var devices: [AudioDevice] = []
+
+    /// 「采集设备」模式可选的输入端点。与输出列表分开枚举：
+    /// 一块声卡的输入和输出是两个不同的 HAL 对象，混在一起会让人以为可以往麦克风里放歌。
+    @Published var inputDevices: [AudioDevice] = []
+
+    /// 当前采集设备（按持久 UID 记，插拔后 AudioDeviceID 会变）。
+    @Published var selectedInputUID: String? {
+        didSet {
+            store.setInputDeviceUID(selectedInputUID)
+            refreshSourceName()
+        }
+    }
+
+    /// 每路环形缓冲的目标水位（毫秒）。改完立即生效，不需要重启分发。
+    @Published var bufferMs: Double = 50 {
+        didSet {
+            store.setBufferMs(bufferMs)
+            applyChannelTuning()
+        }
+    }
+
+    /// ASRC 漂移补偿开关。关掉后每路只做固定比率重采样，长时间播放可能一路快一路慢。
+    @Published var driftCompensation = true {
+        didSet {
+            store.setDriftCompensation(driftCompensation)
+            applyChannelTuning()
+        }
+    }
 
     @Published var sourceMode: SourceMode = .system {
         didSet {
@@ -129,6 +159,15 @@ final class AppModel: ObservableObject {
     private let watcher = AudioDeviceWatcher()
     private var isHandlingDeviceChange = false
 
+    /// 自动重连状态机：每一路一条待执行的重连任务 + 已尝试次数。
+    ///
+    /// 蓝牙耳机被系统挂起、USB 声卡刚插上还没枚举完，都会表现为「设备在、通道起不来」。
+    /// 一次失败就放弃会让用户觉得「怎么又不响了」，所以按 1 / 2 / 5 / 10 / 30 秒退避重试，
+    /// 最多 5 次；成功、停止、设备被拔掉都会把计时器清掉。
+    private var recoveryWork: [Int: DispatchWorkItem] = [:]
+    private var recoveryAttempts: [Int: Int] = [:]
+    private static let recoveryDelays: [TimeInterval] = [1, 2, 5, 10, 30]
+
     init() {
         engine.onLog = { [weak self] message in
             self?.statusText = message
@@ -163,6 +202,15 @@ final class AppModel: ObservableObject {
         }
         if let stored = store.stopOnLock {
             stopOnLock = stored
+        }
+        if let stored = store.bufferMs {
+            bufferMs = min(max(stored, 10), 500)
+        }
+        if let stored = store.driftCompensation {
+            driftCompensation = stored
+        }
+        if let stored = store.inputDeviceUID, !stored.isEmpty {
+            selectedInputUID = stored
         }
 
         engine.configure(channelCount: slots.count)
@@ -272,6 +320,8 @@ final class AppModel: ObservableObject {
             }
         case .file:
             sourceName = fileURL?.lastPathComponent ?? "未选择文件"
+        case .device:
+            sourceName = "采集设备：\(inputDevice?.name ?? "未选择")"
         }
 
         permissionHint = nil
@@ -468,11 +518,36 @@ final class AppModel: ObservableObject {
 
     // MARK: - 设备
 
+    var inputDevice: AudioDevice? {
+        guard let selectedInputUID else { return nil }
+        return inputDevices.first { $0.uid == selectedInputUID }
+    }
+
+    func selectInputDevice(_ uid: String) {
+        guard selectedInputUID != uid else { return }
+        selectedInputUID = uid
+
+        if isRunning {
+            stop()
+            statusText = "采集设备已更改，分发已停止。请重新开始。"
+        }
+    }
+
     func refreshDevices() {
         devices = AudioDevices.outputDevices()
+        inputDevices = AudioDevices.inputDevices()
 
         for device in devices {
             dcLog("device \(device.id) \"\(device.name)\" transport=\(AudioDevices.transportName(device.transport)) ch=\(device.channels) rate=\(Int(device.sampleRate)) default=\(device.isDefault)")
+        }
+
+        // 采集设备：记住的那块还在就继续用；不在（拔了、换了接口）就退回系统默认输入。
+        if selectedInputUID == nil || !inputDevices.contains(where: { $0.uid == selectedInputUID }) {
+            if let fallback = inputDevices.first(where: { $0.isDefault }) ?? inputDevices.first {
+                selectedInputUID = fallback.uid
+            } else {
+                selectedInputUID = nil
+            }
         }
 
         if devices.isEmpty {
@@ -523,6 +598,7 @@ final class AppModel: ObservableObject {
                 dcLog("channel \(channelLabel(index)) auto-attached to \(device.name)")
             } catch {
                 dcLog("attach \(channelLabel(index)) failed: \(error.localizedDescription)")
+                scheduleRecovery(for: index, reason: error.localizedDescription)
             }
         }
     }
@@ -568,6 +644,7 @@ final class AppModel: ObservableObject {
             }
 
             if isRunning { engine.detach(at: index) }
+            cancelRecovery(at: index)
             slots[index].deviceID = nil
             slots[index].peak = 0
             detached.append(channelLabel(index))
@@ -592,6 +669,7 @@ final class AppModel: ObservableObject {
                     attached.append("\(channelLabel(index)) → \(device.name)")
                 } catch {
                     dcLog("attach \(channelLabel(index)) failed: \(error.localizedDescription)")
+                    scheduleRecovery(for: index, reason: error.localizedDescription)
                 }
             }
         }
@@ -629,6 +707,68 @@ final class AppModel: ObservableObject {
             stop()
             statusText = "输出设备已更改，分发已停止。请重新开始。"
         }
+    }
+
+    // MARK: - 自动重连
+
+    /// 给某一路排一次重连。设备还在、只是通道没起来时用它；
+    /// 退避 1 / 2 / 5 / 10 / 30 秒，最多 5 次，成功或停止都会清空计数。
+    private func scheduleRecovery(for index: Int, reason: String) {
+        guard isRunning, slots.indices.contains(index), device(for: index) != nil else { return }
+
+        recoveryWork[index]?.cancel()
+        recoveryWork[index] = nil
+
+        let attempt = recoveryAttempts[index] ?? 0
+        guard attempt < Self.recoveryDelays.count else {
+            statusText = "通道 \(channelLabel(index)) 多次重连失败（\(reason)），已停止重试。"
+            dcLog("recovery: channel \(index) gave up after \(attempt) attempts: \(reason)")
+            return
+        }
+
+        let delay = Self.recoveryDelays[attempt]
+        recoveryAttempts[index] = attempt + 1
+
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, self.isRunning else { return }
+            self.recoveryWork[index] = nil
+
+            guard let device = self.device(for: index),
+                  let channel = self.engine.channel(at: index) else { return }
+
+            do {
+                if channel.isRunning {
+                    try self.engine.reconnect(device: device, at: index)
+                } else {
+                    try self.engine.attach(device: device, at: index)
+                }
+
+                self.applySettings()
+                self.recoveryAttempts[index] = 0
+                self.statusText = "通道 \(self.channelLabel(index)) 已重新连接 \(device.name)。"
+                dcLog("recovery: channel \(index) reattached to \(device.name) on attempt \(attempt + 1)")
+            } catch {
+                dcLog("recovery: channel \(index) attempt \(attempt + 1) failed: \(error.localizedDescription)")
+                self.scheduleRecovery(for: index, reason: error.localizedDescription)
+            }
+        }
+
+        recoveryWork[index] = work
+        dcLog("recovery: channel \(index) scheduled in \(delay)s (\(reason))")
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+    }
+
+    private func cancelRecovery(at index: Int? = nil) {
+        if let index {
+            recoveryWork[index]?.cancel()
+            recoveryWork[index] = nil
+            recoveryAttempts[index] = nil
+            return
+        }
+
+        for work in recoveryWork.values { work.cancel() }
+        recoveryWork.removeAll()
+        recoveryAttempts.removeAll()
     }
 
     // MARK: - 输入源
@@ -803,6 +943,12 @@ final class AppModel: ObservableObject {
             switch sourceMode {
             case .system:
                 try engine.startSystemAudio(devices: targets, scope: tapScope)
+            case .device:
+                guard let input = inputDevice else {
+                    statusText = "请先选择采集设备。"
+                    return
+                }
+                try engine.startDeviceInput(device: input, devices: targets)
             case .file:
                 guard let url = fileURL else { return }
                 try engine.start(fileURL: url, devices: targets, loop: loopFile)
@@ -824,6 +970,10 @@ final class AppModel: ObservableObject {
                     .map { "\(channelLabel($0.key)) \($0.value)" }
                     .joined(separator: "；")
                 statusText += " · 起步失败：\(detail)"
+
+                for (index, reason) in engine.channelFailures {
+                    scheduleRecovery(for: index, reason: reason)
+                }
             }
         } catch {
             isRunning = false
@@ -849,6 +999,7 @@ final class AppModel: ObservableObject {
     }
 
     func stop() {
+        cancelRecovery()
         engine.stop()
         isRunning = false
 
@@ -878,15 +1029,38 @@ final class AppModel: ObservableObject {
                 channel.eq.setGain(Float(slots[index].eq[band]), at: band)
             }
         }
+
+        applyChannelTuning()
+    }
+
+    /// 缓冲水位与 ASRC 开关是全局设置，不随设备走；改完立即下发到每一路。
+    private func applyChannelTuning() {
+        for index in slots.indices {
+            guard let channel = engine.channel(at: index) else { continue }
+            channel.bufferMs = bufferMs
+            channel.driftCompensation = driftCompensation
+        }
     }
 
     // MARK: - 均衡
 
-    func applyPreset(_ values: [Double]) {
-        for index in slots.indices { slots[index].eq = values }
+    /// 预设只作用于当前这一路：三副耳机频响不同，套同一个预设没意义。
+    func applyPreset(_ values: [Double], channel index: Int) {
+        guard slots.indices.contains(index) else { return }
+
+        slots[index].eq = normalizedEQ(values)
         applySettings()
-        persistAllSlots()
-        statusText = "已应用预设。"
+        persistSlot(index)
+        statusText = "通道 \(channelLabel(index)) 已应用预设。"
+    }
+
+    func resetEqualizer(channel index: Int) {
+        guard slots.indices.contains(index) else { return }
+
+        slots[index].eq = Array(repeating: 0, count: TenBandEQ.bandCount)
+        applySettings()
+        persistSlot(index)
+        statusText = "通道 \(channelLabel(index)) 的均衡已复位。"
     }
 
     func resetEqualizers() {
@@ -1018,6 +1192,14 @@ final class AppModel: ObservableObject {
         if dead.isEmpty {
             if ioWarning != nil { ioWarning = nil }
         } else {
+            // 「单元起来了但 HAL 从不来拉数据」也进重连状态机：
+            // 蓝牙被挂起时，先把单元停掉再重开，比干等着更容易把链路唤醒。
+            for index in slots.indices where slots[index].deviceID != nil && !slots[index].alive {
+                if recoveryWork[index] == nil, (recoveryAttempts[index] ?? 0) < Self.recoveryDelays.count {
+                    scheduleRecovery(for: index, reason: "没有音频数据流")
+                }
+            }
+
             ioWarning = "输出 \(dead.joined(separator: "、")) 没有音频数据流：设备已被系统挂起（蓝牙常见），换用有线/USB 端点或重新连接该耳机。"
         }
     }

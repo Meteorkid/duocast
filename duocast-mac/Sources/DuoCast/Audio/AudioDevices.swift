@@ -2,7 +2,7 @@ import AudioToolbox
 import CoreAudio
 import Foundation
 
-/// 一个音频输出端点。
+/// 一个音频端点（输出或输入）。
 struct AudioDevice: Identifiable, Hashable {
     let id: AudioDeviceID
     /// HAL 的持久 UID。`AudioDeviceID` 在插拔后会变，UID 不会——按设备记忆参数只能用它做键。
@@ -18,10 +18,61 @@ struct AudioDevice: Identifiable, Hashable {
     var displayName: String { isDefault ? "\(name)（默认）" : name }
 }
 
-/// CoreAudio HAL 端点枚举。只返回当前有输出通道的设备。
+/// CoreAudio HAL 端点枚举。
+///
+/// 输出列表给「每路输出设备」用；输入列表给 v0.2 的「采集设备」输入源用。
+/// 两边都排除系统虚拟端点：它们有通道数，但把 AUHAL 绑上去会卡在
+/// `AudioUnitSetProperty`（本机实测）。
 enum AudioDevices {
 
     static func outputDevices() -> [AudioDevice] {
+        let defaultID = defaultOutputDevice()
+
+        return deviceIDs().compactMap { id -> AudioDevice? in
+            let channels = outputChannelCount(id)
+            guard channels > 0 else { return nil }
+
+            let transport = transportType(id)
+            guard transport != kAudioDeviceTransportTypeVirtual else { return nil }
+
+            return makeDevice(id, channels: channels, isDefault: id == defaultID, transport: transport)
+        }
+    }
+
+    /// 当前有输入通道的设备（内置麦、USB 麦克风、声卡输入、iPhone 连续互通等）。
+    static func inputDevices() -> [AudioDevice] {
+        let defaultID = defaultInputDevice()
+
+        return deviceIDs().compactMap { id -> AudioDevice? in
+            let channels = inputChannelCount(id)
+            guard channels > 0 else { return nil }
+
+            let transport = transportType(id)
+            guard transport != kAudioDeviceTransportTypeVirtual else { return nil }
+
+            return makeDevice(id, channels: channels, isDefault: id == defaultID, transport: transport)
+        }
+    }
+
+    private static func makeDevice(
+        _ id: AudioDeviceID,
+        channels: Int,
+        isDefault: Bool,
+        transport: UInt32
+    ) -> AudioDevice {
+        AudioDevice(
+            id: id,
+            uid: deviceUID(id) ?? "id:\(id)",
+            name: deviceName(id) ?? "设备 \(id)",
+            isDefault: isDefault,
+            channels: channels,
+            sampleRate: nominalSampleRate(id),
+            isBluetooth: isBluetooth(id),
+            transport: transport
+        )
+    }
+
+    private static func deviceIDs() -> [AudioDeviceID] {
         let systemObject = AudioObjectID(kAudioObjectSystemObject)
         var address = propertyAddress(kAudioHardwarePropertyDevices)
 
@@ -35,29 +86,7 @@ enum AudioDevices {
             return []
         }
 
-        let defaultID = defaultOutputDevice()
-
-        return ids.compactMap { id -> AudioDevice? in
-            let channels = outputChannelCount(id)
-            guard channels > 0 else { return nil }
-
-            // 排除系统虚拟端点（macOS 14+ 的 Background Music / Audiojingle 等）。
-            // 它们有输出通道，但并不是真正的播放设备：把 AUHAL 绑上去会卡死在
-            // AudioUnitSetProperty 上（本机实测），因此不进下拉列表。
-            let transport = transportType(id)
-            guard transport != kAudioDeviceTransportTypeVirtual else { return nil }
-
-            return AudioDevice(
-                id: id,
-                uid: deviceUID(id) ?? "id:\(id)",
-                name: deviceName(id) ?? "设备 \(id)",
-                isDefault: id == defaultID,
-                channels: channels,
-                sampleRate: nominalSampleRate(id),
-                isBluetooth: isBluetooth(id),
-                transport: transport
-            )
-        }
+        return ids
     }
 
     /// 设备的持久 UID（`kAudioDevicePropertyDeviceUID`）。跨插拔、跨重启稳定。
@@ -73,8 +102,16 @@ enum AudioDevices {
     }
 
     static func defaultOutputDevice() -> AudioDeviceID? {
+        defaultDevice(kAudioHardwarePropertyDefaultOutputDevice)
+    }
+
+    static func defaultInputDevice() -> AudioDeviceID? {
+        defaultDevice(kAudioHardwarePropertyDefaultInputDevice)
+    }
+
+    private static func defaultDevice(_ selector: AudioObjectPropertySelector) -> AudioDeviceID? {
         let systemObject = AudioObjectID(kAudioObjectSystemObject)
-        var address = propertyAddress(kAudioHardwarePropertyDefaultOutputDevice)
+        var address = propertyAddress(selector)
         var deviceID = AudioDeviceID(0)
         var size = UInt32(MemoryLayout<AudioDeviceID>.size)
 
@@ -84,7 +121,16 @@ enum AudioDevices {
 
     /// 设备的输出通道数；0 表示这是纯输入设备。
     static func outputChannelCount(_ id: AudioDeviceID) -> Int {
-        var address = propertyAddress(kAudioDevicePropertyStreamConfiguration, scope: kAudioDevicePropertyScopeOutput)
+        channelCount(id, scope: kAudioDevicePropertyScopeOutput)
+    }
+
+    /// 设备的输入通道数；0 表示这是纯输出设备。
+    static func inputChannelCount(_ id: AudioDeviceID) -> Int {
+        channelCount(id, scope: kAudioDevicePropertyScopeInput)
+    }
+
+    private static func channelCount(_ id: AudioDeviceID, scope: AudioObjectPropertyScope) -> Int {
+        var address = propertyAddress(kAudioDevicePropertyStreamConfiguration, scope: scope)
         var size: UInt32 = 0
 
         guard AudioObjectGetPropertyDataSize(id, &address, 0, nil, &size) == noErr, size > 0 else {
