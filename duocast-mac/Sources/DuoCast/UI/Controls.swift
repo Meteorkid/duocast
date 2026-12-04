@@ -235,7 +235,7 @@ struct SettingsPanel: View {
                 .padding(.bottom, 6)
 
             Picker("目标缓冲", selection: $model.bufferMs) {
-                ForEach([40.0, 50.0, 60.0, 80.0, 120.0], id: \.self) { value in
+                ForEach(AppModel.bufferOptions, id: \.self) { value in
                     Text("\(Int(value)) ms").tag(value)
                 }
             }

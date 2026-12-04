@@ -27,6 +27,7 @@ final class AudioDeviceSource {
     private let scratchFrames = 4_096
     private let scratch: UnsafeMutablePointer<Float>
     private var renderList: UnsafeMutableAudioBufferListPointer?
+    private var renderListRaw: UnsafeMutableRawPointer?
     private var renderData: [UnsafeMutableRawPointer] = []
 
     private static let inputProc: AURenderCallback = { reference, flags, timestamp, bus, frameCount, _ in
@@ -191,7 +192,7 @@ final class AudioDeviceSource {
             unit,
             kAudioOutputUnitProperty_SetInputCallback,
             kAudioUnitScope_Global,
-            1,
+            0,
             &callback,
             UInt32(MemoryLayout<AURenderCallbackStruct>.size)
         )
@@ -292,21 +293,35 @@ final class AudioDeviceSource {
     private func makeRenderList(channels: Int) {
         releaseRenderList()
 
-        let list = AudioBufferList.allocate(maximumBuffers: channels)
+        // 和 AudioDevices.channelCount 一样，按确切字节数自己分配：
+        // `AudioBufferList.allocate(maximumBuffers:)` 在 HAL 实际写入的缓冲区数量
+        // 与它反推的不一致时会触发运行时断言（本机实测），输入侧不能用。
+        let byteCount = MemoryLayout<AudioBufferList>.size
+            + max(0, channels - 1) * MemoryLayout<AudioBuffer>.size
+        let raw = UnsafeMutableRawPointer.allocate(
+            byteCount: byteCount,
+            alignment: MemoryLayout<AudioBufferList>.alignment
+        )
+
+        let list = raw.assumingMemoryBound(to: AudioBufferList.self)
+        list.pointee.mNumberBuffers = UInt32(channels)
+
+        let buffers = UnsafeMutableAudioBufferListPointer(list)
 
         for index in 0..<channels {
-            let byteCount = scratchFrames * MemoryLayout<Float>.size
-            let data = UnsafeMutableRawPointer.allocate(byteCount: byteCount, alignment: 16)
+            let dataByteCount = scratchFrames * MemoryLayout<Float>.size
+            let data = UnsafeMutableRawPointer.allocate(byteCount: dataByteCount, alignment: 16)
             renderData.append(data)
 
-            list[index] = AudioBuffer(
+            buffers[index] = AudioBuffer(
                 mNumberChannels: 1,
-                mDataByteSize: UInt32(byteCount),
+                mDataByteSize: UInt32(dataByteCount),
                 mData: data
             )
         }
 
-        renderList = list
+        renderListRaw = raw
+        renderList = buffers
     }
 
     private func releaseRenderList() {
@@ -315,9 +330,8 @@ final class AudioDeviceSource {
         }
         renderData.removeAll()
 
-        if let renderList {
-            free(renderList.unsafeMutablePointer)
-        }
+        renderListRaw?.deallocate()
+        renderListRaw = nil
         renderList = nil
     }
 }

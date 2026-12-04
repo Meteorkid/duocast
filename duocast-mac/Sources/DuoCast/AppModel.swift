@@ -58,6 +58,10 @@ final class AppModel: ObservableObject {
     /// 「有线 + 蓝牙 + 内置扬声器」，再加就要重新考虑 CPU 与窗口宽度。
     static let maxChannels = 3
 
+    /// 设置面板里可选的缓冲档位。UI 与持久化归一化共用一份，避免存档里出现
+    /// 面板选不中的值（Picker 会显示空白）。
+    static let bufferOptions: [Double] = [40, 50, 60, 80, 120]
+
     let engine = AudioEngine()
     private let store = DeviceSettingsStore()
 
@@ -204,7 +208,7 @@ final class AppModel: ObservableObject {
             stopOnLock = stored
         }
         if let stored = store.bufferMs {
-            bufferMs = min(max(stored, 10), 500)
+            bufferMs = Self.bufferOptions.min(by: { abs($0 - stored) < abs($1 - stored) }) ?? 50
         }
         if let stored = store.driftCompensation {
             driftCompensation = stored
