@@ -13,9 +13,9 @@
 | 平台 | 当前版本 | 架构 | 安装包 | 系统要求 |
 | --- | --- | --- | --- | --- |
 | **macOS** | v0.1.1 | Apple Silicon（arm64） | [DuoCast-0.1.1-macOS-arm64.zip](https://github.com/Meteorkid/duocast/releases/download/v0.1.1/DuoCast-0.1.1-macOS-arm64.zip) | macOS 14.2+ |
-| **Windows** | v0.1.4 | x64 | [DuoCast-v0.1.4-win-x64-portable.zip](https://github.com/Meteorkid/duocast/releases/download/v0.1.4-windows/DuoCast-v0.1.4-win-x64-portable.zip) | Windows 10 / 11 x64 |
+| **Windows** | v0.1.6 | x64 | [DuoCast-v0.1.6-win-x64-portable.zip](https://github.com/Meteorkid/duocast/releases/download/v0.1.6-windows/DuoCast-v0.1.6-win-x64-portable.zip) | Windows 10 / 11 x64 |
 
-Windows v0.1.4 是当前的最新 Release，自包含便携包，不需要另外安装 .NET 运行时。完整 Release 列表见 [Releases](https://github.com/Meteorkid/duocast/releases)。
+Windows v0.1.6 是当前的最新 Release，自包含便携包，不需要另外安装 .NET 运行时。完整 Release 列表见 [Releases](https://github.com/Meteorkid/duocast/releases)。
 
 > 按 App 采集需要 Windows 10 Build 20348+ 或 Windows 11；版本不够时入口会置灰并说明原因。
 
@@ -23,7 +23,7 @@ Windows v0.1.4 是当前的最新 Release，自包含便携包，不需要另外
 <summary>Windows 安装包 SHA256</summary>
 
 ```text
-3c7acae4c732b89349ff4b3b8a6ca524cf299fc11bed55acb81184ac510829d1
+b366f4909b9324cf1f087e04ed39f33c4ac3ea107b633bc85a21a68475be9e91
 ```
 
 </details>
@@ -58,15 +58,16 @@ Windows v0.1.4 是当前的最新 Release，自包含便携包，不需要另外
 
 | 能力 | 说明 |
 | --- | --- |
-| **1–3 路输出** | 同一路声音扇出到多个已就绪的播放端点；可增删通道，空槽位自动接住新设备 |
+| **1–3 路输出** | 同一路声音扇出到多个已就绪的播放端点；可增删通道，空槽位自动接住新设备；运行中增删不打断其它几路（Windows v0.1.6 起） |
 | **每路独立参数** | 音量 0–120%、静音、延迟 0–300 ms、10 段均衡（31 Hz–16 kHz，±12 dB） |
 | **10 段均衡** | RBJ peaking biquad，Q ≈ 1.41；平直 / 低频 / 人声 / 高频四组预设，支持旁通 |
 | **多种输入源** | macOS：系统声音、本地文件；Windows：系统回环、采集设备、本地文件 |
-| **按 App 采集** | 只把选中的 App 分出去，微信提示音、系统音效不跟着跑；macOS 按 App（bundle ID）选择，Windows 按进程树选择 |
-| **设备记忆** | 按设备 ID 记住音量、延迟和 EQ；换回同一副耳机自动恢复 |
+| **按 App 采集** | 只把选中的 App 分出去，微信提示音、系统音效不跟着跑；macOS 按 bundle ID 归并，Windows 按可执行文件路径归并（v0.1.5 起，不再依赖 PID） |
+| **设备记忆** | 按设备 ID 记住音量、延迟和 EQ；换回同一副耳机自动恢复。Windows v0.1.6 起还支持命名 EQ 档案，绑定到设备后自动套用 |
 | **设备热插拔** | 350 ms 去抖；插上自动接管空槽，拔掉只断那一路，其余继续 |
 | **常驻控制** | 菜单栏 / 托盘图标、全局快捷键、关窗口不退出 |
 | **锁屏自动停止** | 锁屏或休眠时停止分发，唤醒后不自动恢复，避免突然出声吓人 |
+| **空闲自动停止** | Windows v0.1.6 起可选关闭 / 5 / 10 / 30 分钟；连续无音频到点自动停止，避免整夜占着输出 |
 | **输出自检** | 逐路 0.8 s + 全部同时 1.2 s，按真实渲染帧数判断端点有没有在拉数据 |
 | **安全闸门** | 输出端点与采集端点相同会形成回路，启动时直接拦下并在卡片上标红 |
 
@@ -90,7 +91,7 @@ xattr -dr com.apple.quarantine /Applications/DuoCast.app
 
 ### Windows
 
-1. 下载 [DuoCast-v0.1.4-win-x64-portable.zip](https://github.com/Meteorkid/duocast/releases/download/v0.1.4-windows/DuoCast-v0.1.4-win-x64-portable.zip)。
+1. 下载 [DuoCast-v0.1.6-win-x64-portable.zip](https://github.com/Meteorkid/duocast/releases/download/v0.1.6-windows/DuoCast-v0.1.6-win-x64-portable.zip)。
 2. 解压到任意目录，运行 `DuoCast.exe`。这是自包含便携包，**不需要安装 .NET 运行时**。
 3. 当前构建未做 Authenticode 签名。SmartScreen 提示「Windows 已保护你的电脑」时，点「更多信息」→「仍要运行」。
 4. 建议先核对上面的 SHA256。
@@ -162,7 +163,7 @@ Windows 没有 macOS 的 `mutedWhenTapped`。`WasapiLoopbackCapture` 只是复�
 
 - **虚拟声卡 +「采集设备」模式（推荐）**：装 VB-CABLE / VoiceMeeter，把播放器输出指到 CABLE Input，DuoCast 从 CABLE Output 采集。系统默认输出可以停在一个不出声的端点，两个耳机才是唯一声源。
 - **按 App 采集 + 正确路由**：只抓目标 App 的进程回环，并把该 App 的输出端点指到不会被听到的虚拟端点或中转端点。
-- **进阶：中转端点**：v0.1.4 支持在 `settings.json` 里配置 `relayDeviceId`，开始分发时把系统默认输出临时搬到不出声的中转端点，停止或退出时恢复；运行中默认被改走会自动切回。这个值不能填成你要出声的输出端点，否则会形成回路。
+- **进阶：中转端点**：v0.1.5 起在「高级设置 → 扬声器静默 · 中转端点」里直接选；更早的版本只能手改 `settings.json` 的 `relayDeviceId`。开始分发时把系统默认输出临时搬到不出声的中转端点，停止或退出时恢复；运行中默认被改走会自动切回，进程被强杀后下次启动也会尝试恢复。这个值不能填成你要出声的输出端点，否则会形成回路。
 
 如果这些都不做，就接受主设备同时出声——这是 WASAPI 回环的协议行为，不是实现缺陷。
 
@@ -191,7 +192,7 @@ flowchart LR
 - **每路独立时钟**：每个输出端点按自己的设备时钟拉数据。读步长同时承担重采样和漂移修正：`源采样率 / 设备采样率 × (1 + 漂移修正)`。所以 44.1 kHz 文件送到 48 kHz 耳机、96 kHz 扬声器都能同时跑，不需要共享一个重采样器。
 - **环形缓冲 + ASRC**：每路一个环形缓冲，目标水位 Windows 默认 60 ms、macOS 默认 50 ms；控制器按毫秒误差修正 ±0.2%，足够长期拉住水位，又听不出音高变化。
 - **EQ 在增益之前**：滤波器系数只跟频率和 dB 有关，与音量无关。放在增益前，调音量不会改变频响曲线，也不会重算系数。系数整组原子替换，避免音频线程读到“半新半旧”的系数导致爆音。
-- **热插拔不重建引擎**：设备增删由事件监听 + 350 ms 去抖处理，掉线只断那一路，空槽位运行中直接接管；改变通道数才需要重建通道数组，因此会停止分发。
+- **热插拔不重建引擎**：设备增删由事件监听 + 350 ms 去抖处理，掉线只断那一路，空槽位运行中直接接管；改变通道数走原地增删，只重开设备真的变了的那一路，其余输出不中断（v0.1.6 起）。
 - **自检看帧数**：`--probe-outputs` 与界面按钮都统计真实渲染回调帧数，不把 `Start()` 的返回值当成“有声”。
 
 ## 源码与构建
@@ -205,7 +206,7 @@ duocast/
 └─ README.md
 ```
 
-仓库中的 `duocast/` 是 Windows 端的早期基线；v0.1.4 的完整源码、补丁与 SBOM 随 Release 的 [DuoCast-v0.1.4-source.zip](https://github.com/Meteorkid/duocast/releases/download/v0.1.4-windows/DuoCast-v0.1.4-source.zip) 提供。后续版本会同步回 `duocast/`。
+仓库中的 `duocast/` 是 Windows 端的早期基线；v0.1.6 的完整源码、打包脚本与测试随 Release 的 [DuoCast-v0.1.6-source.zip](https://github.com/Meteorkid/duocast/releases/download/v0.1.6-windows/DuoCast-v0.1.6-source.zip) 提供。后续版本会同步回 `duocast/`。
 
 ### macOS
 
@@ -219,7 +220,7 @@ open build/DuoCast.app
 
 ### Windows
 
-需要 .NET 8 SDK。使用 v0.1.4 源码包：
+需要 .NET 8 SDK。使用 v0.1.6 源码包：
 
 ```powershell
 dotnet build DuoCast.sln -c Release
@@ -235,15 +236,16 @@ DuoCast v<版本> — macOS (Apple Silicon)
 DuoCast v<版本> — Windows (x64, portable)
 ```
 
-当前三个 Release：
+当前四个 Release：
 
 | Release | 平台 | 说明 |
 | --- | --- | --- |
-| [DuoCast v0.1.4 — Windows (x64, portable)](https://github.com/Meteorkid/duocast/releases/tag/v0.1.4-windows) | Windows | 当前 Latest；三路布局、按 App 采集、状态机与自动重连、57 个单测、SBOM + 完整源码 |
+| [DuoCast v0.1.6 — Windows (x64, portable)](https://github.com/Meteorkid/duocast/releases/tag/v0.1.6-windows) | Windows | 当前 Latest；运行中增删通道不中断、空闲自动停止、按设备 EQ 档案、按 App 采集与中转端点、70 个单测 + 完整源码 |
+| [DuoCast v0.1.4 — Windows (x64, portable)](https://github.com/Meteorkid/duocast/releases/tag/v0.1.4-windows) | Windows | 三路布局、按 App 采集、状态机与自动重连、57 个单测、SBOM + 完整源码 |
 | [DuoCast v0.1.1 — macOS (Apple Silicon)](https://github.com/Meteorkid/duocast/releases/tag/v0.1.1) | macOS | 补上应用图标 |
 | [DuoCast v0.1.0 — macOS (Apple Silicon)](https://github.com/Meteorkid/duocast/releases/tag/v0.1.0) | macOS | 首个可运行版本 |
 
-v0.1.4 的 Release 构建为 0 警告 / 0 错误，57 个 Core 单测全部通过，依赖漏洞扫描无已知漏洞；具体验证记录见 Release 页。
+v0.1.6 的 Release 构建为 0 警告 / 0 错误，70 个 Core 单测全部通过，便携包通过 `Verify-Portable.ps1` 校验；运行中增删通道、空闲自动停止、EQ 档案均在真实会话里实测，具体记录见 Release 页。
 
 Tag 是创建时的历史标识，已经发布的 tag 不移动；Release 标题和资产名负责把平台、架构说清楚。后续新版本建议统一使用 `v<版本>-macos` / `v<版本>-windows` 的 tag 格式。
 
@@ -251,7 +253,7 @@ Tag 是创建时的历史标识，已经发布的 tag 不移动；Release 标题
 
 1. **两副蓝牙耳机不能同时出声**。A2DP 在同一控制器上通常只维持一路活动音频流；第二副请用 USB 蓝牙发射器或有线 / USB 声卡。
 2. **通道上限 3**。每多一路就多一个实时输出单元、一套 EQ 和一条重采样路径。
-3. **增删通道会停止分发**。设备热插拔可以在运行中接管，但改变通道数需要重建引擎的通道数组。
+3. **改变通道数不会再断播**（v0.1.6 起），但增删的那一路本身仍要重新打开设备，正在放的内容会有一次极短的间隙。
 4. **Windows 包未签名**。当前没有 Authenticode 证书，SmartScreen 会提示风险；请从本仓库 Release 下载并核对 SHA256。
 5. **macOS 包未公证**。当前为 ad-hoc 签名，首次打开需要右键 →「打开」。
 6. **Windows 按 App 采集有版本门槛**。需要 Windows 10 Build 20348+ 或 Windows 11；版本不足时该入口会置灰并说明原因。
@@ -266,7 +268,7 @@ Tag 是创建时的历史标识，已经发布的 tag 不移动；Release 标题
 | 系统声音有回声 / 多一遍 | Windows 回环原声未消掉；改用采集设备模式、按 App 采集或中转端点 |
 | 第二副蓝牙耳机没声 | A2DP 单流限制；换 USB 蓝牙发射器或有线耳机 |
 | 两路有先后 | 延迟加在有线 / 内置扬声器那一路，不要加在蓝牙上 |
-| 电平一直是 0，但显示运行中 | 检查采集端点是否跟默认输出一致；Windows v0.1.4 会自动跟随，仍为 0 时看日志 |
+| 电平一直是 0，但显示运行中 | 检查采集端点是否跟默认输出一致；Windows v0.1.6 会自动跟随，仍为 0 时看日志 |
 | 关窗后找不到应用 | 应用还在托盘 / 菜单栏；用全局快捷键或右键菜单唤回 |
 | macOS 提示“已损坏” | 右键 →「打开」，或执行 `xattr -dr com.apple.quarantine` |
 | Windows 提示 SmartScreen | 「更多信息」→「仍要运行」；先核对 SHA256 |
