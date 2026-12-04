@@ -66,6 +66,8 @@ branch-rate  0.9366
 
 剩余 3 行是 `TenBandEqualizer.Band.Clamp` 的防御分支（`NaN / >4 / <-4`），公开 API 的增益已被限幅，正常路径到不了；保留为防御代码，不为了覆盖率造脏数据。
 
+这轮新增用例抓到一个真实缺陷：Windows `StereoRing` 把「最后一帧」当成欠载补零（`i0 > lastValid - 1`），会丢一帧。已改为 `i0 > lastValid`，并在 `i0 == lastValid` 时保持当前帧；回归用例 `LastFrameHoldsCurrentSampleInsteadOfUnderrun`。macOS 的 C 环形缓冲此前已修过同一问题，两端现在行为一致。
+
 ### 3.2 CLI 冒烟 / 集成
 
 `DuoCast.exe` 支持：
