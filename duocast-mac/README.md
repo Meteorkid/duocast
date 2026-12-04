@@ -525,4 +525,4 @@ duocast-mac/Tests/DuoCastTests/
 
 > 工作流文件暂放在 `duocast-mac/ci/macos-ci.yml`：仓库 token 没有 `workflow` 权限，直接写 `.github/workflows/` 会被 GitHub 拒绝（404）。把它复制到 `.github/workflows/macos-ci.yml` 并提交一次即可启用。
 
-**验证状态（如实）**：这六项是在 Windows 工作机上写的，本机没有 Swift 工具链，**尚未编译、尚未在 macOS 上运行**。首次 `swift build` 与单测由 macOS CI 执行；采集设备输入、自动重连、缓冲档位还需要在有声卡的 Mac 上做实机验收。文档里前面各节的实测数据仍是 0.1.1 时代的结果，未被本轮改动覆盖。
+**验证状态（如实）**：这六项是在 Windows 工作机上写的，本机没有 Swift 工具链，**完整 App 尚未编译、尚未在 macOS 上运行**。环形缓冲（C target + Swift 包装）与 TenBandEQ 已在 Linux + Swift 5.10 的子集工程里跑通 9 个测试（含跨容量回绕、插值、末帧不误判欠载）；采集设备输入、自动重连、缓冲档位还需要在有声卡的 Mac 上做实机验收。文档里前面各节的实测数据仍是 0.1.1 时代的结果，未被本轮改动覆盖。

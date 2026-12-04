@@ -113,21 +113,27 @@ DCReadResult dc_ring_read(DCRing *ring,
         int64_t base = (int64_t)floor(position);
         float fraction = (float)(position - (double)base);
 
-        if (base > last_valid - 1 || base < oldest_valid) {
+        if (base > last_valid || base < oldest_valid) {
             output[frame * 2] = 0.0f;
             output[frame * 2 + 1] = 0.0f;
             result.underrun_frames += 1;
         } else {
             uint32_t first = (uint32_t)(base & (int64_t)ring->mask);
-            uint32_t second = (uint32_t)((base + 1) & (int64_t)ring->mask);
-
             float left0 = ring->buffer[first * 2];
             float right0 = ring->buffer[first * 2 + 1];
-            float left1 = ring->buffer[second * 2];
-            float right1 = ring->buffer[second * 2 + 1];
 
-            output[frame * 2] = left0 + (left1 - left0) * fraction;
-            output[frame * 2 + 1] = right0 + (right1 - right0) * fraction;
+            // 最后一帧没有「下一帧」可插值：直接取当前帧，不算欠载。
+            if (base == last_valid || fraction <= 0.0f) {
+                output[frame * 2] = left0;
+                output[frame * 2 + 1] = right0;
+            } else {
+                uint32_t second = (uint32_t)((base + 1) & (int64_t)ring->mask);
+                float left1 = ring->buffer[second * 2];
+                float right1 = ring->buffer[second * 2 + 1];
+
+                output[frame * 2] = left0 + (left1 - left0) * fraction;
+                output[frame * 2 + 1] = right0 + (right1 - right0) * fraction;
+            }
         }
 
         position += step;
