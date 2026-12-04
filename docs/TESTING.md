@@ -8,7 +8,7 @@
 | 层 | 范围 | 运行时机 | 当前状态 |
 | --- | --- | --- | --- |
 | L0 静态检查 | 编译、可空性、XAML、依赖漏洞 | 每次提交 | `dotnet build -warnaserror` 0 警告；`dotnet list package --vulnerable` 在 CI |
-| L1 单元测试 | `DuoCast.Core` 的纯逻辑：设置迁移、DSP、环形缓冲、EQ、重连/空闲策略 | 每次提交 | 118 个 xUnit 测试，约 0.1 s，Core 行覆盖 99.3% |
+| L1 单元测试 | `DuoCast.Core` 的纯逻辑：设置迁移、DSP、环形缓冲、EQ、重连/空闲策略 | 每次提交 | 120 个 xUnit 测试，约 0.1 s，Core 行覆盖 99.3% |
 | L2 组件 / CLI | 用 `--play` 播测试音，走真实引擎与真实端点，解析 `metrics` | 每轮开发、发版前 | 本机脚本，依赖声卡，不进 PR 门禁 |
 | L3 硬件集成 | 插拔、默认设备切换、锁屏、睡眠唤醒、中转端点崩溃恢复 | 每个 RC、受影响改动 | 手工脚本 + 设备矩阵 |
 | L4 长跑 | 8 小时循环播放，CPU / 内存 / 欠载 / 漂移 | 每个 RC | `tests/test-soak.ps1`，两轮 9 分 15 秒 |
@@ -41,15 +41,15 @@
 
 位置：`tests/DuoCast.Core.Tests/`
 
-| 文件 | 覆盖内容 |
-| --- | --- |
-| `AppSettingsTests.cs` | schema 迁移、旧 A/B 字段折叠、通道增减、缓冲档位边界、设备参数限幅、EQ 档案去重/截断/上限、热键默认值、空设备项清理 |
-| `ReliabilityTests.cs` | 水位 PI 控制器（限幅、积分抗饱和、NaN/Inf、时间步钳制）、重连退避策略 |
-| `StereoRingTests.cs` | 容量取整、跨容量回绕、末帧保持、欠载补零、分数插值、SPSC 并发 |
-| `TenBandEqualizerTests.cs` | 10 段中心频率、增益限幅、旁通、极端增益不产生 NaN、低采样率奈奎斯特处理 |
-| `SampleConverterTests.cs` | float32 / PCM24 / PCM16 / PCM8、单声道复制、未知位宽静音、目标缓冲校验 |
-| `IdleStopTrackerTests.cs` | 空闲自动停止：未启用、刚好到点、来声音重置、阈值、时钟回拨、停止后重新计时 |
-| `DeviceEqResolverTests.cs` | 设备 EQ 档案优先级：档案命中、档案丢失回退、大小写、短曲线补齐、越界限幅 |
+| 文件 | 用例数 | 覆盖内容 |
+| --- | ---: | --- |
+| `AppSettingsTests.cs` | 52 | schema 迁移、旧 A/B 字段折叠、通道增减、缓冲档位边界、设备参数限幅、EQ 档案去重/截断/上限、热键默认值、空设备项与空通道项清理 |
+| `ReliabilityTests.cs` | 12 | 水位 PI 控制器（限幅、积分抗饱和、NaN/Inf、时间步钳制）、重连退避策略 |
+| `StereoRingTests.cs` | 15 | 容量取整、跨容量回绕、末帧保持、欠载补零、分数插值、SPSC 并发 |
+| `TenBandEqualizerTests.cs` | 18 | 10 段中心频率、增益限幅、旁通、极端增益不产生 NaN、低采样率奈奎斯特处理 |
+| `SampleConverterTests.cs` | 7 | float32 / PCM24 / PCM16 / PCM8、单声道复制、未知位宽静音、目标缓冲校验 |
+| `IdleStopTrackerTests.cs` | 8 | 空闲自动停止：未启用、刚好到点、来声音重置、阈值、时钟回拨、停止后重新计时 |
+| `DeviceEqResolverTests.cs` | 8 | 设备 EQ 档案优先级：档案命中、档案丢失回退、大小写、短曲线补齐、越界限幅 |
 
 运行：
 
@@ -60,13 +60,16 @@ dotnet test DuoCast.sln -c Release
 覆盖率（Core，2026-12-04）：
 
 ```text
-line-rate    0.9929  (422 / 425)
-branch-rate  0.9366
+line-rate    0.9929  (425 / 428)
+branch-rate  0.9644
 ```
 
 剩余 3 行是 `TenBandEqualizer.Band.Clamp` 的防御分支（`NaN / >4 / <-4`），公开 API 的增益已被限幅，正常路径到不了；保留为防御代码，不为了覆盖率造脏数据。
 
-这轮新增用例抓到一个真实缺陷：Windows `StereoRing` 把「最后一帧」当成欠载补零（`i0 > lastValid - 1`），会丢一帧。已改为 `i0 > lastValid`，并在 `i0 == lastValid` 时保持当前帧；回归用例 `LastFrameHoldsCurrentSampleInsteadOfUnderrun`。macOS 的 C 环形缓冲此前已修过同一问题，两端现在行为一致。
+这轮新增用例抓到两个真实缺陷：
+
+- Windows `StereoRing` 把「最后一帧」当成欠载补零（`i0 > lastValid - 1`），会丢一帧。已改为 `i0 > lastValid`，并在 `i0 == lastValid` 时保持当前帧；回归用例 `LastFrameHoldsCurrentSampleInsteadOfUnderrun`。macOS 的 C 环形缓冲此前已修过同一问题，两端现在行为一致。
+- 手改过的设置可能出现 `"channels": [null]`，`Normalize` 直接解引用会崩。现在空通道项补成默认通道；回归用例 `NullChannelEntryIsReplacedWithDefault` 与 `NullCollectionsInJsonAreRebuilt`。
 
 ### 3.2 CLI 冒烟 / 集成
 
