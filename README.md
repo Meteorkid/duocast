@@ -13,9 +13,9 @@
 | 平台 | 当前版本 | 架构 | 安装包 | 系统要求 |
 | --- | --- | --- | --- | --- |
 | **macOS** | v0.1.1 | Apple Silicon（arm64） | [DuoCast-0.1.1-macOS-arm64.zip](https://github.com/Meteorkid/duocast/releases/download/v0.1.1/DuoCast-0.1.1-macOS-arm64.zip) | macOS 14.2+ |
-| **Windows** | v0.1.7 | x64 | [DuoCast-v0.1.7-win-x64-portable.zip](https://github.com/Meteorkid/duocast/releases/download/v0.1.7-windows/DuoCast-v0.1.7-win-x64-portable.zip) | Windows 10 / 11 x64 |
+| **Windows** | v0.1.8 | x64 | [DuoCast-v0.1.8-win-x64-portable.zip](https://github.com/Meteorkid/duocast/releases/download/v0.1.8-windows/DuoCast-v0.1.8-win-x64-portable.zip) | Windows 10 / 11 x64 |
 
-Windows v0.1.7 是当前的最新 Release，自包含便携包，不需要另外安装 .NET 运行时。完整 Release 列表见 [Releases](https://github.com/Meteorkid/duocast/releases)。
+Windows v0.1.8 是当前的最新 Release，自包含便携包，不需要另外安装 .NET 运行时。完整 Release 列表见 [Releases](https://github.com/Meteorkid/duocast/releases)。
 
 > 按 App 采集需要 Windows 10 Build 20348+ 或 Windows 11；版本不够时入口会置灰并说明原因。
 
@@ -23,7 +23,7 @@ Windows v0.1.7 是当前的最新 Release，自包含便携包，不需要另外
 <summary>Windows 安装包 SHA256</summary>
 
 ```text
-e59f625a4a19030b2fbf2e368b98526cff169afb66047ba022320acf5c4fb6a6
+0ca19b7e6238324b52826b58c73620acd3e61ccc78cf5c9b5bdf2a24bfac3c78
 ```
 
 </details>
@@ -68,6 +68,7 @@ e59f625a4a19030b2fbf2e368b98526cff169afb66047ba022320acf5c4fb6a6
 | **常驻控制** | 菜单栏 / 托盘图标、全局快捷键、关窗口不退出 |
 | **锁屏自动停止** | 锁屏或休眠时停止分发，唤醒后不自动恢复，避免突然出声吓人 |
 | **空闲自动停止** | Windows v0.1.6 起可选关闭 / 5 / 10 / 30 分钟；连续无音频到点自动停止，避免整夜占着输出 |
+| **开机自启** | Windows v0.1.8 起可选跟随登录启动到托盘，不自动开始分发；移动便携包目录后自动修正启动项路径 |
 | **输出自检** | 逐路 0.8 s + 全部同时 1.2 s，按真实渲染帧数判断端点有没有在拉数据 |
 | **安全闸门** | 输出端点与采集端点相同会形成回路，启动时直接拦下并在卡片上标红 |
 
@@ -91,7 +92,7 @@ xattr -dr com.apple.quarantine /Applications/DuoCast.app
 
 ### Windows
 
-1. 下载 [DuoCast-v0.1.7-win-x64-portable.zip](https://github.com/Meteorkid/duocast/releases/download/v0.1.7-windows/DuoCast-v0.1.7-win-x64-portable.zip)。
+1. 下载 [DuoCast-v0.1.8-win-x64-portable.zip](https://github.com/Meteorkid/duocast/releases/download/v0.1.8-windows/DuoCast-v0.1.8-win-x64-portable.zip)。
 2. 解压到任意目录，运行 `DuoCast.exe`。这是自包含便携包，**不需要安装 .NET 运行时**。
 3. 当前构建未做 Authenticode 签名。SmartScreen 提示「Windows 已保护你的电脑」时，点「更多信息」→「仍要运行」。
 4. 建议先核对上面的 SHA256。
@@ -124,6 +125,7 @@ DuoCast.exe --system                         # 分发系统声音
 DuoCast.exe --play "D:\music.wav" --channels 3
 DuoCast.exe --tap-apps 1234,5678             # 只采这两个进程
 DuoCast.exe --probe-outputs                  # 端点自检：先逐个，再全部同时打开
+DuoCast.exe --autostart                      # 开机自启入口：只进托盘，不自动分发
 DuoCast.exe --quit                           # 优雅退出，并恢复默认输出
 $env:DUOCAST_DEBUG=1; DuoCast.exe --system   # 每秒输出一行 metrics
 ```
@@ -206,7 +208,7 @@ duocast/
 └─ README.md
 ```
 
-仓库中的 `duocast/` 是 Windows 端的早期基线；v0.1.7 的完整源码、打包脚本与测试随 Release 的 [DuoCast-v0.1.7-source.zip](https://github.com/Meteorkid/duocast/releases/download/v0.1.7-windows/DuoCast-v0.1.7-source.zip) 提供。后续版本会同步回 `duocast/`。
+仓库中的 `duocast/` 是 Windows 端的早期基线；v0.1.8 的完整源码、打包脚本与测试随 Release 的 [DuoCast-v0.1.8-source.zip](https://github.com/Meteorkid/duocast/releases/download/v0.1.8-windows/DuoCast-v0.1.8-source.zip) 提供。后续版本会同步回 `duocast/`。
 
 ### macOS
 
@@ -220,7 +222,7 @@ open build/DuoCast.app
 
 ### Windows
 
-需要 .NET 8 SDK。使用 v0.1.7 源码包：
+需要 .NET 8 SDK。使用 v0.1.8 源码包：
 
 ```powershell
 dotnet build DuoCast.sln -c Release
@@ -236,17 +238,18 @@ DuoCast v<版本> — macOS (Apple Silicon)
 DuoCast v<版本> — Windows (x64, portable)
 ```
 
-当前五个 Release：
+当前六个 Release：
 
 | Release | 平台 | 说明 |
 | --- | --- | --- |
-| [DuoCast v0.1.7 — Windows (x64, portable)](https://github.com/Meteorkid/duocast/releases/tag/v0.1.7-windows) | Windows | 当前 Latest；环形缓冲末帧与损坏设置空引用修复、120 个单测 + 完整源码 |
+| [DuoCast v0.1.8 — Windows (x64, portable)](https://github.com/Meteorkid/duocast/releases/tag/v0.1.8-windows) | Windows | 当前 Latest；开机自启静默到托盘、125 个单测 + 完整源码 |
+| [DuoCast v0.1.7 — Windows (x64, portable)](https://github.com/Meteorkid/duocast/releases/tag/v0.1.7-windows) | Windows | 环形缓冲末帧与损坏设置空引用修复、120 个单测 + 完整源码 |
 | [DuoCast v0.1.6 — Windows (x64, portable)](https://github.com/Meteorkid/duocast/releases/tag/v0.1.6-windows) | Windows | 运行中增删通道不中断、空闲自动停止、按设备 EQ 档案、按 App 采集与中转端点、70 个单测 + 完整源码 |
 | [DuoCast v0.1.4 — Windows (x64, portable)](https://github.com/Meteorkid/duocast/releases/tag/v0.1.4-windows) | Windows | 三路布局、按 App 采集、状态机与自动重连、57 个单测、SBOM + 完整源码 |
 | [DuoCast v0.1.1 — macOS (Apple Silicon)](https://github.com/Meteorkid/duocast/releases/tag/v0.1.1) | macOS | 补上应用图标 |
 | [DuoCast v0.1.0 — macOS (Apple Silicon)](https://github.com/Meteorkid/duocast/releases/tag/v0.1.0) | macOS | 首个可运行版本 |
 
-v0.1.7 的 Release 构建为 0 警告 / 0 错误，120 个 Core 单测全部通过，便携包通过 `Verify-Portable.ps1` 校验；INT-01 双路 60 秒真实端点冒烟 A/B 欠载均为 0，具体记录见 Release 页。
+v0.1.8 的 Release 构建为 0 警告 / 0 错误，125 个 Core 单测全部通过，Core 行覆盖 99.31%；便携包通过 `Verify-Portable.ps1` 校验，发布包双路音频冒烟 18 条 metrics、A/B 欠载均为 0，具体记录见 Release 页。
 
 Tag 是创建时的历史标识，已经发布的 tag 不移动；Release 标题和资产名负责把平台、架构说清楚。后续新版本建议统一使用 `v<版本>-macos` / `v<版本>-windows` 的 tag 格式。
 
