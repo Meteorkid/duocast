@@ -61,8 +61,8 @@ dotnet test DuoCast.sln -c Release
 覆盖率（Core，2026-12-05）：
 
 ```text
-line-rate    0.9931  (432 / 435)
-branch-rate  0.9650
+line-rate    0.9931  (434 / 437)
+branch-rate  0.9654  (223 / 231)
 ```
 
 剩余 3 行是 `TenBandEqualizer.Band.Clamp` 的防御分支（`NaN / >4 / <-4`），公开 API 的增益已被限幅，正常路径到不了；保留为防御代码，不为了覆盖率造脏数据。
@@ -71,6 +71,12 @@ branch-rate  0.9650
 
 - Windows `StereoRing` 把「最后一帧」当成欠载补零（`i0 > lastValid - 1`），会丢一帧。已改为 `i0 > lastValid`，并在 `i0 == lastValid` 时保持当前帧；回归用例 `LastFrameHoldsCurrentSampleInsteadOfUnderrun`。macOS 的 C 环形缓冲此前已修过同一问题，两端现在行为一致。
 - 手改过的设置可能出现 `"channels": [null]`，`Normalize` 直接解引用会崩。现在空通道项补成默认通道；回归用例 `NullChannelEntryIsReplacedWithDefault` 与 `NullCollectionsInJsonAreRebuilt`。
+
+0.1.9 对齐 macOS 0.2 的自动重连，测试侧变化：
+
+- `ReconnectPolicy` 用例改为验证 5 次上限和完整退避表 1/2/5/10/30 秒；默认值断言改为 5。
+- 新增的 `AudioEngine.RequestChannelRecovery` 是设备/线程相关代码，Core 单测不直接覆盖；用双路 440 Hz 冒烟确认正常分发路径没有回归，无数据流触发路径需在有蓝牙耳机的机器上做实机验收。
+- 0.1.9 发布包冒烟：12 条 metrics，A/B 欠载均为 0，日志无异常。
 
 ### 3.2 CLI 冒烟 / 集成
 
