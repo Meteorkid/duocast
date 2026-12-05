@@ -8,7 +8,7 @@
 | 层 | 范围 | 运行时机 | 当前状态 |
 | --- | --- | --- | --- |
 | L0 静态检查 | 编译、可空性、XAML、依赖漏洞 | 每次提交 | `dotnet build -warnaserror` 0 警告；`dotnet list package --vulnerable` 在 CI |
-| L1 单元测试 | `DuoCast.Core` 的纯逻辑：设置迁移、DSP、环形缓冲、EQ、重连/空闲策略 | 每次提交 | 120 个 xUnit 测试，约 0.1 s，Core 行覆盖 99.3% |
+| L1 单元测试 | `DuoCast.Core` 的纯逻辑：设置迁移、DSP、环形缓冲、EQ、重连/空闲策略 | 每次提交 | 125 个 xUnit 测试，约 0.1 s，Core 行覆盖 99.3% |
 | L2 组件 / CLI | 用 `--play` 播测试音，走真实引擎与真实端点，解析 `metrics` | 每轮开发、发版前 | 本机脚本，依赖声卡，不进 PR 门禁 |
 | L3 硬件集成 | 插拔、默认设备切换、锁屏、睡眠唤醒、中转端点崩溃恢复 | 每个 RC、受影响改动 | 手工脚本 + 设备矩阵 |
 | L4 长跑 | 8 小时循环播放，CPU / 内存 / 欠载 / 漂移 | 每个 RC | `tests/test-soak.ps1`，两轮 9 分 15 秒 |
@@ -43,13 +43,14 @@
 
 | 文件 | 用例数 | 覆盖内容 |
 | --- | ---: | --- |
-| `AppSettingsTests.cs` | 52 | schema 迁移、旧 A/B 字段折叠、通道增减、缓冲档位边界、设备参数限幅、EQ 档案去重/截断/上限、热键默认值、空设备项与空通道项清理 |
+| `AppSettingsTests.cs` | 53 | schema 迁移、旧 A/B 字段折叠、通道增减、缓冲档位边界、设备参数限幅、EQ 档案去重/截断/上限、热键默认值、空设备项与空通道项清理 |
 | `ReliabilityTests.cs` | 12 | 水位 PI 控制器（限幅、积分抗饱和、NaN/Inf、时间步钳制）、重连退避策略 |
 | `StereoRingTests.cs` | 15 | 容量取整、跨容量回绕、末帧保持、欠载补零、分数插值、SPSC 并发 |
 | `TenBandEqualizerTests.cs` | 18 | 10 段中心频率、增益限幅、旁通、极端增益不产生 NaN、低采样率奈奎斯特处理 |
 | `SampleConverterTests.cs` | 7 | float32 / PCM24 / PCM16 / PCM8、单声道复制、未知位宽静音、目标缓冲校验 |
 | `IdleStopTrackerTests.cs` | 8 | 空闲自动停止：未启用、刚好到点、来声音重置、阈值、时钟回拨、停止后重新计时 |
 | `DeviceEqResolverTests.cs` | 8 | 设备 EQ 档案优先级：档案命中、档案丢失回退、大小写、短曲线补齐、越界限幅 |
+| `StartupCommandLineTests.cs` | 4 | 开机自启命令行：路径加引号、空格路径、Trim、空路径/双引号拒绝 |
 
 运行：
 
@@ -57,11 +58,11 @@
 dotnet test DuoCast.sln -c Release
 ```
 
-覆盖率（Core，2026-12-04）：
+覆盖率（Core，2026-12-05）：
 
 ```text
-line-rate    0.9929  (425 / 428)
-branch-rate  0.9644
+line-rate    0.9931  (432 / 435)
+branch-rate  0.9650
 ```
 
 剩余 3 行是 `TenBandEqualizer.Band.Clamp` 的防御分支（`NaN / >4 / <-4`），公开 API 的增益已被限幅，正常路径到不了；保留为防御代码，不为了覆盖率造脏数据。
@@ -79,15 +80,22 @@ branch-rate  0.9644
 --play <wav> --channels <1..3> --close-window <秒>
 --system
 --tap-apps <pid...>
+--autostart
 ```
+
+`--autostart` 是开机自启入口：创建托盘、不弹控制面板、不自动开始分发。
+
+2026-12-04 音频回归：2 路、440 Hz / 20 s 测试音、30 s 运行，24 条 metrics，A/B 欠载均为 0，结束后默认设备已恢复。
+
+2026-12-05 自启回归：高级设置里开启后 HKCU Run 值为 `"<exe>" --autostart`，
+关闭后值被删除；`--autostart` 启动时 `MainWindowHandle=0`，`--quit` 后进程退出。
+真实注销/重启登录未测，需要用户在场。
 
 `DUOCAST_DEBUG=1` 时每秒向 stderr 打一行：
 
 ```text
 metrics peak A 0.1950 B 0.1300 | underrun A 0.0 B 0.0 ms | drift A +297.4ppm B +222.0ppm | buffered A 60.7 B 54.3 / 60 ms | mute off
 ```
-
-2026-12-04 回归：2 路、440 Hz / 20 s 测试音、30 s 运行，24 条 metrics，A/B 欠载均为 0，结束后默认设备已恢复。
 
 ### 3.3 硬件脚本
 
@@ -200,3 +208,4 @@ flaky 用例不静默重跑：第一次失败就记录，连续两次失败移�
 - CI 增加覆盖率门槛与 macOS job。
 - 补 INT-04 的自动化：强杀进程后检查默认设备恢复。
 - 评估安装器、签名、自动更新后再加对应的升级/回滚用例。
+
