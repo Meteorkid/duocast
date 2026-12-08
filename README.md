@@ -13,9 +13,9 @@
 | 平台 | 当前版本 | 架构 | 安装包 | 系统要求 |
 | --- | --- | --- | --- | --- |
 | **macOS** | v0.1.1 | Apple Silicon（arm64） | [DuoCast-0.1.1-macOS-arm64.zip](https://github.com/Meteorkid/duocast/releases/download/v0.1.1/DuoCast-0.1.1-macOS-arm64.zip) | macOS 14.2+ |
-| **Windows** | v0.1.14 | x64 | [DuoCast-v0.1.14-win-x64-portable.zip](https://github.com/Meteorkid/duocast/releases/download/v0.1.14-windows/DuoCast-v0.1.14-win-x64-portable.zip) | Windows 10 / 11 x64 |
+| **Windows** | v0.1.15 | x64 | [DuoCast-v0.1.15-win-x64-portable.zip](https://github.com/Meteorkid/duocast/releases/download/v0.1.15-windows/DuoCast-v0.1.15-win-x64-portable.zip) | Windows 10 / 11 x64 |
 
-Windows v0.1.14 是当前的最新 Release，自包含便携包，不需要另外安装 .NET 运行时。完整 Release 列表见 [Releases](https://github.com/Meteorkid/duocast/releases)。
+Windows v0.1.15 是当前的最新 Release，自包含便携包，不需要另外安装 .NET 运行时。完整 Release 列表见 [Releases](https://github.com/Meteorkid/duocast/releases)。
 
 > 按 App 采集需要 Windows 10 Build 20348+ 或 Windows 11；版本不够时入口会置灰并说明原因。
 
@@ -75,7 +75,8 @@ be6a458f1b90597b3358392872180308ba2a2c086823499c7e7cfaa241ce17df
 | **缓冲档位** | Windows v0.1.10 对齐 macOS 0.2：40 / 50 / 60 / 80 / 120 ms 五档；默认 60，50 为低延迟档 |
 | **采集格式** | Windows v0.1.10 起「采集设备」菜单显示端点原生格式，如 `48000 Hz · 2 ch`；v0.1.11 起按钮旁也显示同一格式标签 |
 | **采集设备行为** | Windows v0.1.11 对齐 macOS 0.2：运行中切换采集设备停止分发；已选设备丢失回退默认输入；首次启动直接选默认输入 |
-| **采集权限提示** | Windows v0.1.14：采集设备打不开且返回 `E_ACCESSDENIED` 时，提示去「设置 → 隐私和安全性 → 麦克风」开权限或关掉独占该设备的程序；其它错误保留原始消息 |
+| **采集权限提示** | Windows v0.1.15：采集设备打不开且返回 `E_ACCESSDENIED` 时，提示去「设置 → 隐私和安全性 → 麦克风」开权限或关掉独占该设备的程序；其它错误保留原始消息 |
+| **文件播完** | Windows v0.1.15 对齐 macOS 0.2：文件自然播完（未开循环）时状态栏显示「播放结束。」，不再并入「输入源结束或设备异常」；设备异常/采集被掐断仍走通用提示 |
 | **输出自检** | 逐路 0.8 s + 全部同时 1.2 s，按真实渲染帧数判断端点有没有在拉数据 |
 | **安全闸门** | 输出端点与采集端点相同会形成回路，启动时直接拦下并在卡片上标红 |
 
@@ -99,7 +100,7 @@ xattr -dr com.apple.quarantine /Applications/DuoCast.app
 
 ### Windows
 
-1. 下载 [DuoCast-v0.1.14-win-x64-portable.zip](https://github.com/Meteorkid/duocast/releases/download/v0.1.14-windows/DuoCast-v0.1.14-win-x64-portable.zip)。
+1. 下载 [DuoCast-v0.1.15-win-x64-portable.zip](https://github.com/Meteorkid/duocast/releases/download/v0.1.15-windows/DuoCast-v0.1.15-win-x64-portable.zip)。
 2. 解压到任意目录，运行 `DuoCast.exe`。这是自包含便携包，**不需要安装 .NET 运行时**。
 3. 当前构建未做 Authenticode 签名。SmartScreen 提示「Windows 已保护你的电脑」时，点「更多信息」→「仍要运行」。
 4. 建议先核对上面的 SHA256。
@@ -215,7 +216,7 @@ duocast/
 └─ README.md
 ```
 
-仓库中的 `duocast/` 是 Windows 端的早期基线；v0.1.14 的完整源码、打包脚本与测试随 Release 的 [DuoCast-v0.1.14-source.zip](https://github.com/Meteorkid/duocast/releases/download/v0.1.14-windows/DuoCast-v0.1.14-source.zip) 提供。后续版本会同步回 `duocast/`。
+仓库中的 `duocast/` 是 Windows 端的早期基线；v0.1.15 的完整源码、打包脚本与测试随 Release 的 [DuoCast-v0.1.15-source.zip](https://github.com/Meteorkid/duocast/releases/download/v0.1.15-windows/DuoCast-v0.1.15-source.zip) 提供。后续版本会同步回 `duocast/`。
 
 ### macOS
 
@@ -229,7 +230,7 @@ open build/DuoCast.app
 
 ### Windows
 
-需要 .NET 8 SDK。使用 v0.1.14 源码包：
+需要 .NET 8 SDK。使用 v0.1.15 源码包：
 
 ```powershell
 dotnet build DuoCast.sln -c Release
@@ -245,11 +246,12 @@ DuoCast v<版本> — macOS (Apple Silicon)
 DuoCast v<版本> — Windows (x64, portable)
 ```
 
-当前十二个 Release：
+当前十三个 Release：
 
 | Release | 平台 | 说明 |
 | --- | --- | --- |
-| [DuoCast v0.1.14 — Windows (x64, portable)](https://github.com/Meteorkid/duocast/releases/tag/v0.1.14-windows) | Windows | 当前 Latest；采集设备 `E_ACCESSDENIED` 换成可操作提示（隐私设置/设备被独占），138 个单测 + 完整源码 |
+| [DuoCast v0.1.15 — Windows (x64, portable)](https://github.com/Meteorkid/duocast/releases/tag/v0.1.15-windows) | Windows | 当前 Latest；文件正常播完显示「播放结束。」（不再误报设备异常），138 个单测 + 完整源码 |
+| [DuoCast v0.1.14 — Windows (x64, portable)](https://github.com/Meteorkid/duocast/releases/tag/v0.1.14-windows) | Windows | 采集设备 `E_ACCESSDENIED` 换成可操作提示（隐私设置/设备被独占），138 个单测 + 完整源码 |
 | [DuoCast v0.1.13 — Windows (x64, portable)](https://github.com/Meteorkid/duocast/releases/tag/v0.1.13-windows) | Windows | 设备变化状态机对齐：接入/切换失败继续重连、零设备启动后接管、退避期间取消或接力陈旧任务；真机矩阵 3/4 通过，130 个单测 + 完整源码 |
 | [DuoCast v0.1.12 — Windows (x64, portable)](https://github.com/Meteorkid/duocast/releases/tag/v0.1.12-windows) | Windows | 单路起步失败容错：一路端点被独占时其它路继续、失败路自动重连，文件模式也启用通道级恢复，130 个单测 + 完整源码 |
 | [DuoCast v0.1.11 — Windows (x64, portable)](https://github.com/Meteorkid/duocast/releases/tag/v0.1.11-windows) | Windows | 采集设备切换停分发、丢失回退默认输入、首次启动选默认输入、采集格式标签，130 个单测 + 完整源码 |
@@ -262,7 +264,7 @@ DuoCast v<版本> — Windows (x64, portable)
 | [DuoCast v0.1.1 — macOS (Apple Silicon)](https://github.com/Meteorkid/duocast/releases/tag/v0.1.1) | macOS | 补上应用图标 |
 | [DuoCast v0.1.0 — macOS (Apple Silicon)](https://github.com/Meteorkid/duocast/releases/tag/v0.1.0) | macOS | 首个可运行版本 |
 
-v0.1.14 的 Release 构建为 0 警告 / 0 错误，138 个 Core 单测全部通过（新增 8 个 `CaptureFailureTests`）；便携包双路 440 Hz 冒烟 12 秒，A/B 最大欠载均为 0，缓冲稳定在 60 ms 附近。真机（METEOR-KID）上麦克风权限确实被拒，可稳定复现 `E_ACCESSDENIED`：界面显示「打不开采集设备（拒绝访问 0x80070005）：…」的可操作提示，日志保留 `WasapiCapture.StartRecording` 堆栈。v0.1.13 的设备变化矩阵仍是 3/4：启动时零输出设备接管需管理员禁用 PnP 设备才能构造；采集模式正常出声与单路失败因本机麦克风仍被拒未覆盖。
+v0.1.15 的 Release 构建为 0 警告 / 0 错误，138 个 Core 单测全部通过；便携包双路 440 Hz 冒烟 12 秒，A/B 最大欠载均为 0，水位 57–62 / 60 ms。真机（METEOR-KID）用 3 秒 440 Hz、关闭循环播完：主状态栏「播放结束。」、引擎待机、日志「播放结束。」。同一轮真机确认输出自检（两路单开 12480 / 13440 帧，同时打开各 20160 帧）、按设备记忆往返（Realtek 100% ↔ Steam Speakers 30%）、静音重启后不保留。v0.1.13 的设备变化矩阵仍是 3/4：零输出设备启动需管理员禁用 PnP 设备；采集模式正常出声与单路失败因本机麦克风仍被拒未覆盖。
 
 Tag 是创建时的历史标识，已经发布的 tag 不移动；Release 标题和资产名负责把平台、架构说清楚。后续新版本建议统一使用 `v<版本>-macos` / `v<版本>-windows` 的 tag 格式。
 
@@ -299,6 +301,7 @@ Tag 是创建时的历史标识，已经发布的 tag 不移动；Release 标题
 ## 许可证
 
 暂未指定许可证，默认保留所有权利。如需复用请先联系作者。
+
 
 
 
