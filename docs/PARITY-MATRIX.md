@@ -7,8 +7,8 @@
 
 | 行为 | macOS 0.2 | Windows v0.1.15 | 状态 / 证据 |
 | --- | --- | --- | --- |
-| 系统声音（全部） | CoreAudio 进程 tap | WASAPI 回环 | ✅ 语义一致；原声处理见下 |
-| 系统声音（选定 App） | `AudioProcessTap` 按 bundle ID | `ActivateAudioInterfaceAsync` 进程回环（Build 20348+） | ✅ 无会话时同样报错，不静默出静音 |
+| 系统声音（全部） | CoreAudio 进程 tap，可用默认输出 | WASAPI 回环；默认输出会被回路闸门跳过 | ➖ 回环会自捕获，见平台差异 1 |
+| 系统声音（选定 App） | `AudioProcessTap` 按 bundle ID | `ActivateAudioInterfaceAsync` 进程回环（Build 20348+） | ✅ 真机 PowerShell 播放器 1 进程，双路 90 秒 0 欠载（峰值 0.20 / 0.13）；无会话时同样报错 |
 | 采集设备 | 可选输入、记 UID、丢失回退默认 | 同（v0.1.11） | ✅ 权限失败给可操作提示（v0.1.14） |
 | 本地文件 | 支持循环、播完报「播放结束。」 | 同（v0.1.15） | ✅ 3 秒 48k/16bit 与 44.1k/24bit 均 0 欠载；`end-of-file-check.log` |
 | 通道数 1–3、增删 | 停止分发 | 运行中不断流 | ➖ Windows 有意做成超集（用户要求）；真机 1→3 全接入，三路 50 ms 89 秒 0 欠载 |
@@ -33,7 +33,7 @@
 
 ## 平台差异（不修）
 
-1. **原输出静音**：macOS 在 tap 时静音被采 App（`mutedWhenTapped`）；Windows 的回环采集在多数声卡上会把「静音会话」一起静音，因此默认保留原声，`MuteOriginal` 仅作实验开关并在状态栏常驻提示。
+1. **原输出静音与默认输出**：macOS 在 tap 时静音被采 App，因此可以把声音送到默认输出；Windows 的回环采集在多数声卡上会把「静音会话」一起静音，且输出到采集端点会自捕获啸叫，所以系统模式默认跳过默认输出，并在启动时提示改用「选定 App」模式。`MuteOriginal` 仅作实验开关。
 2. **通道增删**：mac 停止分发；Windows 从 v0.1.6 起支持运行中增删不断流（用户明确要求，保留）。
 3. **托盘/菜单栏**：Windows 托盘是 mac 菜单栏的超集。
 
@@ -49,6 +49,7 @@
 - 设备变化：`tests\HotplugProbe\bin\Release\net8.0-windows\HotplugProbe.exe --seconds 20`
 - 文件结束：设置 `mode=2`、`loopFile=false`，播放 3 秒 WAV，主状态栏应为「播放结束。」
 - 输出自检：停止状态下点「输出自检」，两路单开与同时打开都要有帧数。
+
 
 
 
