@@ -13,9 +13,9 @@
 | 平台 | 当前版本 | 架构 | 安装包 | 系统要求 |
 | --- | --- | --- | --- | --- |
 | **macOS** | v0.1.1 | Apple Silicon（arm64） | [DuoCast-0.1.1-macOS-arm64.zip](https://github.com/Meteorkid/duocast/releases/download/v0.1.1/DuoCast-0.1.1-macOS-arm64.zip) | macOS 14.2+ |
-| **Windows** | v0.1.16 | x64 | [DuoCast-v0.1.16-win-x64-portable.zip](https://github.com/Meteorkid/duocast/releases/download/v0.1.16-windows/DuoCast-v0.1.16-win-x64-portable.zip) | Windows 10 / 11 x64 |
+| **Windows** | v0.1.17 | x64 | [DuoCast-v0.1.17-win-x64-portable.zip](https://github.com/Meteorkid/duocast/releases/download/v0.1.17-windows/DuoCast-v0.1.17-win-x64-portable.zip) | Windows 10 / 11 x64 |
 
-Windows v0.1.16 是当前的最新 Release，自包含便携包，不需要另外安装 .NET 运行时。完整 Release 列表见 [Releases](https://github.com/Meteorkid/duocast/releases)。
+Windows v0.1.17 是当前的最新 Release，自包含便携包，不需要另外安装 .NET 运行时。完整 Release 列表见 [Releases](https://github.com/Meteorkid/duocast/releases)。
 
 > 按 App 采集需要 Windows 10 Build 20348+ 或 Windows 11；版本不够时入口会置灰并说明原因。
 
@@ -78,6 +78,7 @@ be6a458f1b90597b3358392872180308ba2a2c086823499c7e7cfaa241ce17df
 | **采集权限提示** | Windows v0.1.14：采集设备打不开且返回 `E_ACCESSDENIED` 时，提示去「设置 → 隐私和安全性 → 麦克风」开权限或关掉独占该设备的程序；其它错误保留原始消息 |
 | **文件播完** | Windows v0.1.15 对齐 macOS 0.2：文件自然播完（未开循环）时状态栏显示「播放结束。」，不再并入「输入源结束或设备异常」；设备异常/采集被掐断仍走通用提示 |
 | **缓冲** | Windows v0.1.16 对齐 macOS 0.2：默认 50 ms（档位 40/50/60/80/120 不变），状态栏常驻「缓冲 N ms」，改档位即时刷新；老配置里已存的 60 不迁移 |
+| **静音提示** | Windows v0.1.17 对齐 macOS 0.2 的 `permissionHint`：系统声音/选定 App/采集设备运行满 3 秒仍全是数字静音时，在卡片上方展开提示条并给出可操作的出路（确认真的在播放 / 点出没有音频活动的 App / 检查设备音量与麦克风权限）；采到信号或停止分发即收起，本地文件模式不提示 |
 | **输出自检** | 逐路 0.8 s + 全部同时 1.2 s，按真实渲染帧数判断端点有没有在拉数据 |
 | **安全闸门** | 输出端点与采集端点相同会形成回路，启动时直接拦下并在卡片上标红 |
 
