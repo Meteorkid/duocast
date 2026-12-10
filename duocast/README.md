@@ -1,3 +1,10 @@
+> **注意：本目录是 0.1.5 时代的双路原型，已停止维护。**
+>
+> 这里的代码只发两路、没有 Core 分层与测试，也没有系统回环 / 进程回环 / 三路 / 自动重连，
+> 与当前 Release（v0.1.17）不是同一份代码。当前 Windows 源码请从
+> [Releases](https://github.com/Meteorkid/duocast/releases) 下载 `DuoCast-v0.1.17-source.zip`，
+> 里面是 `src/duocast`、`src/DuoCast.Core`、`tests/`、`packaging/` 的完整可构建树。
+> 功能对照见 [docs/PARITY-MATRIX.md](../docs/PARITY-MATRIX.md)。
 # DuoCast · 双路音频分发器
 
 同一路音频同时送到两个输出设备，**两路各自独立增益、各自 10 段均衡**。这是设计稿对应的可运行实现（C# / .NET 8 / WPF / NAudio）。
