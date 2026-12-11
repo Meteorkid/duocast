@@ -12,20 +12,22 @@
 
 ## 1. 与 Windows 版的差异
 
-| 项 | Windows（duocast/） | macOS（本目录） |
+| 项 | Windows（v0.1.17，源码见 Release 的 `source.zip`） | macOS（本目录） |
 | --- | --- | --- |
 | UI | WPF (XAML) | SwiftUI |
 | 音频输出 | NAudio `WasapiOut`，每路一个渲染流 | CoreAudio `AUHAL`（`kAudioUnitSubType_HALOutput`），每路一个 AudioUnit |
-| 通道数 | 2 | 默认 2，可增删，上限 3 |
-| 系统音频采集 | WASAPI 回环，**原声会再放一遍**，必须配 VB-CABLE | CoreAudio Process Tap（`AudioHardwareCreateProcessTap`），不需要虚拟声卡；采集期间由 tap 静音源进程，不重复出声；可只采指定 App |
+| 通道数 | 默认 2，可增删，上限 3；v0.1.6 起运行中增删不打断其它路 | 默认 2，可增删，上限 3 |
+| 系统音频采集 | WASAPI 回环（整机混音）与进程回环（按 App，Windows 11 / Build 20348+）；不需要虚拟声卡。回环采的是默认输出，所以系统模式下默认输出会被回路闸门跳过并给出提示；`muteOriginal` 仅实验开关 | CoreAudio Process Tap（`AudioHardwareCreateProcessTap`），不需要虚拟声卡；采集期间由 tap 静音源进程，不重复出声；可只采指定 App |
 | 输入源（当前） | 系统音频 / 采集设备 / 本地文件 | 系统声音 / 采集设备 / 本地文件 |
 | 无锁环形缓冲 | 有（Interlocked 索引） | v0.2 起有（C11 原子 SPSC，无锁） |
 | 缓冲 / ASRC 设置 | 高级设置里可选 | v0.2 起设置面板里可选目标缓冲 + 漂移补偿开关 |
 | EQ 预设 | 四组（平直 / 低频 / 人声 / 高频） | v0.2 起四组，数值与 Windows 一致，按通道套用 |
 | 自动重连 | 有状态机 | v0.2 起有（1/2/5/10/30 s 退避，最多 5 次） |
-| 测试 / CI | 70 个单测 + GitHub Actions | v0.2 起 SwiftPM 测试 + macOS CI（`swift test`） |
+| 测试 / CI | v0.1.17 起 145 个单测 + GitHub Actions | v0.2 起 SwiftPM 测试 + macOS CI（`swift test`） |
 | 虚拟端点 | 无此概念 | 必须过滤掉 `transport == virtual` 的系统端点，否则绑定会卡死（见第 5 节） |
-| 设备热插拔 | 3 秒轮询 | `AudioObjectAddPropertyListenerBlock`，350 ms 去抖，运行中直接接管 |
+| 设备热插拔 | `IMMNotificationClient` 事件驱动，注册失败才退化为 3 秒轮询；运行中直接接管空槽 | `AudioObjectAddPropertyListenerBlock`，350 ms 去抖，运行中直接接管 |
+
+> 上表 Windows 列以 **v0.1.17** 为准（2026-12-11 核对）。仓库里的 `duocast/` 目录是 0.1.5 时代的双路原型，不再代表 Windows 版现状；当前源码请取 Release 附带的 `DuoCast-v0.1.17-source.zip`。逐项行为对照见 [`docs/PARITY-MATRIX.md`](../docs/PARITY-MATRIX.md)。
 
 ---
 
