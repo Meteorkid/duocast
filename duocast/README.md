@@ -1,0 +1,53 @@
+# DuoCast · Windows 版
+
+同一路音频同时送到多个输出设备（1–3 路），每路独立的音量、延迟与 10 段均衡。
+C# / .NET 8 / WPF / NAudio，原生 WASAPI。
+
+当前版本 **0.1.17**。完整功能说明、版本演进与实测记录见
+[`src/duocast/README-WINDOWS.md`](src/duocast/README-WINDOWS.md)；
+与 macOS 0.2 的逐项行为对照见 [`../../docs/PARITY-MATRIX.md`](../docs/PARITY-MATRIX.md)。
+
+## 结构
+
+```
+duocast/
+├─ DuoCast.sln
+├─ Directory.Build.props          统一 TargetFramework / 版本属性
+├─ src/
+│  ├─ DuoCast.Core/               纯逻辑：设置、设备 EQ 解析、环形缓冲、重连策略、静音判定
+│  └─ duocast/                    WPF 界面 + WASAPI 引擎（AudioEngine / ChannelOutput / 回环与进程回环）
+├─ tests/
+│  ├─ DuoCast.Core.Tests/         145 个单测（xUnit）
+│  └─ *Probe/                     真机探针：热插拔、回环、默认设备、渲染帧
+└─ packaging/                     便携包构建、校验、SBOM
+```
+
+## 构建与测试
+
+```powershell
+dotnet restore DuoCast.sln --locked-mode
+dotnet build DuoCast.sln -c Release -warnaserror
+dotnet test  DuoCast.sln -c Release --no-build
+```
+
+打便携包：
+
+```powershell
+pwsh packaging/Build-Portable.ps1 -Version 0.1.17 -Runtime win-x64 -OutputRoot ..\artifacts
+```
+
+## 三种输入源
+
+- **系统音频**：WASAPI 回环采默认输出的整机混音；也可切到「选定 App」走进程回环（Windows 11 / Build 20348+），只采指定进程。
+- **采集设备**：任意输入端点（麦克风 / 声卡输入 / 虚拟设备），运行中可切换，设备丢失回退默认输入。
+- **本地文件**：WAV / MP3 等，支持循环；自然播完显示「播放结束。」。
+
+## 已知平台差异（相对 macOS 0.2）
+
+1. 系统回环采的就是默认输出，输出到同一端点会自捕获啸叫，所以系统模式下默认输出会被回路闸门跳过并提示改用「选定 App」；macOS 的 process tap 能在采集时静音源进程，因此可以直接送默认输出。
+2. 通道增删：macOS 会停止分发，Windows 从 0.1.6 起运行中不断流。
+3. 托盘是 macOS 菜单栏的超集；Windows 另有可关闭的空闲自动停止。
+
+## 许可
+
+见仓库根目录说明。
