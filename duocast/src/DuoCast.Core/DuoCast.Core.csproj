@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>DuoCast</RootNamespace>
+    <AssemblyName>DuoCast.Core</AssemblyName>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="NAudio" Version="2.2.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 第一阶段只把无 UI / 无 COM 依赖的纯逻辑纳入 Core。
+         StereoRing 与 TenBandEqualizer 仍留在原路径，避免一次性搬家造成大 diff。 -->
+    <Compile Include="..\duocast\Audio\StereoRing.cs" Link="Audio\StereoRing.cs" />
+    <Compile Include="..\duocast\Audio\TenBandEqualizer.cs" Link="Audio\TenBandEqualizer.cs" />
+    <Compile Include="..\duocast\Audio\SampleConverter.cs" Link="Audio\SampleConverter.cs" />
+  </ItemGroup>
+
+</Project>

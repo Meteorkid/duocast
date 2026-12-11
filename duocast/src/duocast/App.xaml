@@ -1,0 +1,8 @@
+<Application x:Class="DuoCast.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             ShutdownMode="OnLastWindowClose">
+    <!-- 不用 StartupUri：窗口在 App.OnStartup 里创建，
+         这样才能解析命令行参数（probe-outputs / system / play 等，规格 §7）。 -->
+    <Application.Resources />
+</Application>

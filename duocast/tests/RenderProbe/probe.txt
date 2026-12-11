@@ -1,0 +1,6 @@
+RenderCapability.Tier = 2 · 完整硬件加速（原始值 0x20000）
+ShaderRenderMode      = True
+进程渲染模式          = Default
+是否 DWM 合成          = True
+RenderTargetBitmap 1180x700 → C:\Users\ASUS\WorkBuddy\2026-11-05-11-53-07\tests\RenderProbe\self-render.png
+非背景像素 81,609 / 826,000（9.9%）

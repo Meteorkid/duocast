@@ -1,0 +1,182 @@
+<UserControl x:Class="DuoCast.ChannelCard"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             FontFamily="Microsoft YaHei UI"
+             TextOptions.TextFormattingMode="Display">
+
+    <UserControl.Resources>
+        <SolidColorBrush x:Key="CardSurface" Color="#161513" />
+        <SolidColorBrush x:Key="CardHairline" Color="#1FFFFFFF" />
+
+        <Style x:Key="CardGhostButton" TargetType="Button">
+            <Setter Property="Foreground" Value="#C9C3BA" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="#24FFFFFF" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="Padding" Value="10,0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#1AFFFFFF" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.4" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="CardSlider" TargetType="Slider">
+            <Setter Property="Height" Value="18" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Slider">
+                        <Grid Background="Transparent">
+                            <Border Height="4" VerticalAlignment="Center" Background="#302D28" />
+                            <Track x:Name="PART_Track">
+                                <Track.DecreaseRepeatButton>
+                                    <RepeatButton Command="Slider.DecreaseLarge" Focusable="False">
+                                        <RepeatButton.Template>
+                                            <ControlTemplate TargetType="RepeatButton">
+                                                <Border x:Name="Fill" Background="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Slider}}"
+                                                        Height="4" VerticalAlignment="Center" />
+                                            </ControlTemplate>
+                                        </RepeatButton.Template>
+                                    </RepeatButton>
+                                </Track.DecreaseRepeatButton>
+                                <Track.IncreaseRepeatButton>
+                                    <RepeatButton Command="Slider.IncreaseLarge" Focusable="False">
+                                        <RepeatButton.Template>
+                                            <ControlTemplate TargetType="RepeatButton">
+                                                <Border Background="Transparent" />
+                                            </ControlTemplate>
+                                        </RepeatButton.Template>
+                                    </RepeatButton>
+                                </Track.IncreaseRepeatButton>
+                                <Track.Thumb>
+                                    <Thumb Width="14" Height="14">
+                                        <Thumb.Template>
+                                            <ControlTemplate TargetType="Thumb">
+                                                <Border x:Name="Knob" CornerRadius="7"
+                                                        Background="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Slider}}" />
+                                            </ControlTemplate>
+                                        </Thumb.Template>
+                                    </Thumb>
+                                </Track.Thumb>
+                            </Track>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+
+    <Border x:Name="Shell" Background="{StaticResource CardSurface}"
+            BorderBrush="{StaticResource CardHairline}" BorderThickness="1" Padding="18">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- 头部 -->
+            <Grid Grid.Row="0" Height="34">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border x:Name="BadgeBorder" Width="26" Height="26" Background="#26241F"
+                            BorderBrush="#2BFFFFFF" BorderThickness="1">
+                        <TextBlock x:Name="BadgeText" Text="A" Foreground="#F2F2F2" FontWeight="SemiBold"
+                                   FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
+                        <TextBlock x:Name="TitleText" Text="输出 A · 主控" Foreground="#F2F2F2" FontSize="13.5" />
+                        <TextBlock x:Name="StatusText" Text="未连接" Foreground="#8A857F" FontSize="11"
+                                   Margin="0,2,0,0" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Button x:Name="BtnMute" Content="静音" Style="{StaticResource CardGhostButton}" Height="26"
+                            FontSize="11.5" Click="BtnMute_Click" />
+                    <Button x:Name="BtnRemove" Content="×" Style="{StaticResource CardGhostButton}" Width="26"
+                            Height="26" Padding="0" FontSize="13" Margin="6,0,0,0" Visibility="Collapsed"
+                            ToolTip="移除这一路输出（其它通道继续输出）" Click="BtnRemove_Click" />
+                </StackPanel>
+            </Grid>
+
+            <!-- 设备选择 -->
+            <Button x:Name="BtnDevice" Grid.Row="1" Height="44" Margin="0,14,0,0"
+                    Style="{StaticResource CardGhostButton}" Padding="12,0"
+                    HorizontalContentAlignment="Stretch" Click="BtnDevice_Click">
+                <Grid>
+                    <TextBlock x:Name="DeviceName" Text="选择输出设备" Foreground="#F2F2F2" FontSize="12.5"
+                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,16,0" />
+                    <Path Data="M0,0 L4,4 L8,0" Stroke="#8A857F" StrokeThickness="1.2"
+                          HorizontalAlignment="Right" VerticalAlignment="Center" />
+                </Grid>
+            </Button>
+
+            <!-- 增益 -->
+            <StackPanel Grid.Row="2" Margin="0,16,0,0">
+                <Grid>
+                    <TextBlock Text="通道增益" Foreground="#7A746C" FontSize="10.5" />
+                    <TextBlock x:Name="DbText" Text="—" Foreground="#8A857F" FontSize="11" FontFamily="Consolas"
+                               HorizontalAlignment="Right" />
+                </Grid>
+                <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                    <TextBlock x:Name="VolumeText" Text="78" Foreground="#F2F2F2" FontSize="38"
+                               FontWeight="SemiBold" />
+                    <TextBlock Text="%" Foreground="#8A857F" FontSize="16" VerticalAlignment="Bottom"
+                               Margin="3,0,0,8" />
+                </StackPanel>
+                <Slider x:Name="VolumeSlider" Style="{StaticResource CardSlider}" Minimum="0" Maximum="120"
+                        Value="78" Margin="0,8,0,0" ValueChanged="VolumeSlider_ValueChanged" />
+            </StackPanel>
+
+            <!-- 电平 -->
+            <StackPanel Grid.Row="3" Margin="0,12,0,0">
+                <Grid>
+                    <TextBlock Text="输出电平" Foreground="#7A746C" FontSize="10.5" />
+                    <TextBlock x:Name="PeakText" Text="—" Foreground="#8A857F" FontSize="10.5"
+                               FontFamily="Consolas" HorizontalAlignment="Right" />
+                </Grid>
+                <Border Height="6" Background="#211F1B" Margin="0,8,0,0">
+                    <Rectangle x:Name="Meter" Fill="#F2F2F2" HorizontalAlignment="Left" Width="0" />
+                </Border>
+            </StackPanel>
+
+            <!-- 延迟 -->
+            <Grid Grid.Row="4" Margin="0,14,0,0">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="延迟" Foreground="#7A746C" FontSize="10.5" VerticalAlignment="Center"
+                               Margin="0,0,8,0" />
+                    <Button x:Name="BtnDelayMinus" Content="−" Style="{StaticResource CardGhostButton}" Width="26"
+                            Height="28" Padding="0" Click="BtnDelayMinus_Click" />
+                    <TextBlock x:Name="DelayText" Text="0 ms" Foreground="#E2DDD5" FontSize="11.5"
+                               FontFamily="Consolas" Width="58" TextAlignment="Center" VerticalAlignment="Center" />
+                    <Button x:Name="BtnDelayPlus" Content="+" Style="{StaticResource CardGhostButton}" Width="26"
+                            Height="28" Padding="0" Click="BtnDelayPlus_Click" />
+                </StackPanel>
+                <TextBlock x:Name="UnderrunText" Text="欠载 0" Foreground="#6E6862" FontSize="10.5"
+                           FontFamily="Consolas" HorizontalAlignment="Right" VerticalAlignment="Center" />
+            </Grid>
+        </Grid>
+    </Border>
+</UserControl>

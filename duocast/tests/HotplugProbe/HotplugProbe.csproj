@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>HotplugProbe</AssemblyName>
+    <RootNamespace>HotplugProbe</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="NAudio" Version="2.2.1" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- 直接驱动真实的 AudioEngine：不 mock COM，用独占锁制造真实 AUDCLNT_E_DEVICE_IN_USE。 -->
+    <ProjectReference Include="..\..\src\duocast\DuoCast.csproj" />
+  </ItemGroup>
+</Project>
