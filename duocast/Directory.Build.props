@@ -5,5 +5,10 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <AnalysisLevel>latest</AnalysisLevel>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <!-- 只发布 win-x64。RID 必须声明在属性里，不能只在 publish 时传 RuntimeIdentifier：
+         否则锁文件只会记下 win-x64 一个目标，别人 clone 后按锁定模式还原会报 NU1004。
+         放在这里而不是单个 csproj，是为了让 Core / Tests 也按同一组 RID 评估，
+         避免「RID 从应用工程传下去、子工程锁文件却按无 RID 校验」的错配。 -->
+    <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
   </PropertyGroup>
 </Project>
