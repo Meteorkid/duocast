@@ -10,7 +10,7 @@
   产物根目录，默认仓库下 artifacts。
 #>
 param(
-    [string]$Version = "0.1.17",
+    [string]$Version = "0.1.18",
     [string]$Runtime = "win-x64",
     [string]$OutputRoot = "artifacts",
     [string]$SignPfxBase64 = "",
