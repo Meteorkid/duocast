@@ -305,7 +305,7 @@ Tag 是创建时的历史标识，已经发布的 tag 不移动；Release 标题
 
 ## 许可证
 
-暂未指定许可证，默认保留所有权利。如需复用请先联系作者。
+[GNU General Public License v3.0](LICENSE)（GPL-3.0）。从 v0.1.19 起，Windows 便携包内附 `LICENSE.txt`、源码包根目录附 `LICENSE`。
 
 
 
