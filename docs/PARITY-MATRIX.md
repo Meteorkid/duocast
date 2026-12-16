@@ -1,22 +1,22 @@
 # Windows ↔ macOS 0.2 行为对照矩阵
 
-> 基准：macOS 0.2（源码 `b3d160b`，快照 `a19c818`，2026-12-04）。2026-12-09 复核仓库 `duocast-mac` 最新提交仍是 `b3d160b5`，无更新。
+> 基准：macOS 0.2（源码 `b3d160b`，快照 `a19c818`，2026-12-04）。2026-12-16 复核仓库 `duocast-mac` 最新代码提交仍是 `b3d160b5`（其后只有文档提交，仓库另合入 GPL-3.0 LICENSE），无更新。
 > 口径：只比「用户可见行为」；平台内部实现不同不算差异。
 > 状态：✅ 已对齐　➖ 平台差异（不修）　⏳ 环境未验证
-> 最近更新：2026-12-10（Windows v0.1.17）
+> 最近更新：2026-12-16（Windows v0.1.18）
 
-| 行为 | macOS 0.2 | Windows v0.1.15 | 状态 / 证据 |
+| 行为 | macOS 0.2 | Windows v0.1.18 | 状态 / 证据 |
 | --- | --- | --- | --- |
 | 系统声音（全部） | CoreAudio 进程 tap，可用默认输出 | WASAPI 回环；默认输出会被回路闸门跳过 | ➖ 回环会自捕获，见平台差异 1 |
 | 系统声音（选定 App） | `AudioProcessTap` 按 bundle ID | `ActivateAudioInterfaceAsync` 进程回环（Build 20348+） | ✅ 真机 PowerShell 播放器 1 进程，双路 90 秒 0 欠载（峰值 0.20 / 0.13）；无会话时同样报错 |
-| 采集设备 | 可选输入、记 UID、丢失回退默认 | 同（v0.1.11） | ✅ 权限失败给可操作提示（v0.1.14） |
+| 采集设备 | 可选输入、记 UID、丢失回退默认 | 同（v0.1.11） | ✅ 代码路径一致；权限失败给可操作提示（v0.1.14）。出声未验证，根因见下方「未验证」 |
 | 本地文件 | 支持循环、播完报「播放结束。」 | 同（v0.1.15） | ✅ 3 秒 48k/16bit 与 44.1k/24bit 均 0 欠载；`end-of-file-check.log` |
 | 通道数 1–3、增删 | 停止分发 | 运行中不断流 | ➖ Windows 有意做成超集（用户要求）；真机 1→3 全接入，三路 50 ms 89 秒 0 欠载 |
 | 每设备参数记忆 | volume / delay / EQ，按 UID | 同，按 endpoint ID | ✅ 真机 A：Realtek 100% ↔ Steam 30% 往返 |
 | 静音 | 不持久化 | 不持久化 | ✅ 重启后回到「静音」 |
 | 增益 / 延迟 | 0–120%、0–300 ms | 同 | ✅ |
 | 10 段 EQ、4 组预设、总开关 | 有 | 有 | ✅ 预设数值逐项核对 |
-| 缓冲档位 | 40/50/60/80/120，默认 50 | 同档位，默认 50（v0.1.16） | ✅ 12.7 分钟 50 ms 长稳零欠载 |
+| 缓冲档位 | 40/50/60/80/120，默认 50 | 同档位，默认 50（v0.1.16） | ✅ 45 分钟真机长稳：50 ms、双路（Realtek + Steam Streaming），45 个分钟样本 A/B 欠载均为 0.0 ms，工作集 320.9→329.5 MB；另有 12.7 分钟水位峰值 58.1 / 50 ms |
 | 时钟漂移补偿 | 默认开，状态栏 ppm | 默认开，状态栏 ppm | ✅ |
 | 欠载统计 | 卡片底部 | 卡片底部 | ✅ |
 | 自动重连 | 1/2/5/10/30 秒 ×5、无数据流也重开 | 同（v0.1.9） | ✅ 真机注入 `0x8889000A` |
@@ -41,12 +41,13 @@
 ## 未验证（环境限制）
 
 - 启动时零输出设备 → 插入后自动接管：需管理员 `Disable-PnpDevice` 或物理拔光端点；当前账号非管理员。
-- 采集模式正常出声、采集模式单路失败：本机麦克风被 Windows 隐私设置拒绝（`E_ACCESSDENIED`），需用户手动打开「允许桌面应用访问麦克风」。
-- 50 ms 长稳：2026-12-09 真机跑了 12.7 分钟循环播放（761 个采样秒），A/B 欠载均为 0.0 ms，最大水位 58.1 / 50 ms；45 分钟档仍未跑。日志见 `D:\Temp\DuoCast-v0.1.15-release\soak-50ms.err`。
+- 采集模式正常出声、采集模式单路失败：本机启动采集固定返回 `E_ACCESSDENIED`。2026-12-12 定位到根因是**机器级策略**：`HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone` 的 `Value = Deny`（用户级 `HKCU` 同名键是 `Allow`）。这一层优先于所有按 App 的许可，桌面应用无法自行申请，需管理员在「设置 → 隐私和安全性 → 麦克风」或组策略里放开后才能复跑；本轮未改动系统隐私设置。
+- 50 ms 长稳已补齐（2026-12-12，45 分钟）：50 ms 档、2 路（Realtek + Steam Streaming）、循环播放 `tone.wav`，12:33:36 → 13:17:40 逐分钟取样 45 条，两路「欠载 0.0 ms」全程零增长，状态栏全程「正在分发」；工作集 320.9 → 329.5 MB、私有内存 236.4 → 241.7 MB，无异常增长。取样 CSV 见 `docs/soak-50ms-windows-2026-12-12.csv`。
 
 ## 复跑入口
 
 - 构建/单测：`dotnet build DuoCast.sln -c Release -warnaserror`、`dotnet test tests\DuoCast.Core.Tests\...`
+- 长稳取样：`pwsh duocast\tools\soak-windows.ps1 -Minutes 45 -Exe <DuoCast.exe> -Play <tone.wav> -SettingsBackup <settings 备份>`（窗口须保持可见；不要枚举整个桌面 UIA 树，只查窗口子树）
 - 设备变化：`tests\HotplugProbe\bin\Release\net8.0-windows\HotplugProbe.exe --seconds 20`
 - 文件结束：设置 `mode=2`、`loopFile=false`，播放 3 秒 WAV，主状态栏应为「播放结束。」
 - 输出自检：停止状态下点「输出自检」，两路单开与同时打开都要有帧数。
