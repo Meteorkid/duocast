@@ -3,14 +3,14 @@
 .SYNOPSIS
   生成 DuoCast 的自包含便携发布包，并写 SHA256 与 manifest。
 .PARAMETER Version
-  发布版本号，默认 0.1.10。
+  发布版本号，默认 0.1.19。
 .PARAMETER Runtime
   RID，默认 win-x64。
 .PARAMETER OutputRoot
   产物根目录，默认仓库下 artifacts。
 #>
 param(
-    [string]$Version = "0.1.18",
+    [string]$Version = "0.1.19",
     [string]$Runtime = "win-x64",
     [string]$OutputRoot = "artifacts",
     [string]$SignPfxBase64 = "",
@@ -67,6 +67,14 @@ if ($SignPfxBase64) {
     } finally {
         Remove-Item -LiteralPath $pfx -Force -ErrorAction SilentlyContinue
     }
+}
+
+$license = Join-Path $repo "LICENSE"
+if (Test-Path -LiteralPath $license) {
+    Write-Host "==> license"
+    Copy-Item -LiteralPath $license -Destination (Join-Path $publish "LICENSE.txt") -Force
+} else {
+    Write-Host "==> license (missing at $license, skipped)"
 }
 
 Write-Host "==> zip"

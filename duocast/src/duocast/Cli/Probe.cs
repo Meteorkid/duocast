@@ -48,7 +48,11 @@ public static class Probe
         return results;
     }
 
-    /// <summary>CLI 用：两阶段，逐个 + 同时。</summary>
+    /// <summary>
+    /// CLI 用：两阶段，逐个 + 同时。
+    /// 阶段 1 每路 0.6 秒、阶段 2 全部同时 1.2 秒，与 mac 的 OutputProbe.swift 相同；
+    /// 界面按钮走 <see cref="MeasureSelected"/> 的 0.8 秒，与 mac 的 AppModel 自检按钮一致。
+    /// </summary>
     public static int Run()
     {
         ConsoleBridge.Attach();
@@ -65,13 +69,13 @@ public static class Probe
 
         var healthy = 0;
 
-        Console.WriteLine("[probe] 阶段 1：逐个单独打开 0.8 s");
+        Console.WriteLine("[probe] 阶段 1：逐个单独打开 0.6 s");
 
         var singles = new List<ProbeResult>();
 
         foreach (var device in devices)
         {
-            var result = Measure(device, 0.8);
+            var result = Measure(device, 0.6);
             singles.Add(result);
 
             if (result.Ok)

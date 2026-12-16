@@ -1807,3 +1807,42 @@ mac 0.2 的 `AppModel.updatePermissionHint()` 会统计「系统声音模式已�
 - 真机（系统声音模式，未播放任何声音）：`21:17:17.739` 启动，`21:17:20.796` 日志出现「静音提示：已运行 3 秒…」，UI Automation 读到 `HintText` 内容一致，延迟 3.06 s。
 - 真机（同一进程内开始播放 440 Hz）：5 秒后 `HintText` 从 UIA 树中消失（提示条已折叠），通道 B 峰值正常，说明标志位按预期永久置位、不会反复弹条。
 - Release 构建 0 警告 / 0 错误。
+
+## 29. 0.1.18：修掉「源码包无法干净还原」
+
+### 29.1 问题
+
+`packages.lock.json` 由 publish 时的 `-p:RuntimeIdentifier=win-x64` 生成，因此只记下 `win-x64` 一个目标。新 clone 的机器执行发布门第 1 条 `dotnet restore DuoCast.sln --locked-mode` 必然报 `NU1004`：项目 RID 为空，锁定文件里却是 `win-x64`。本机一直没暴露，是因为 `obj/project.assets.json` 早就存在，`Build-Portable.ps1` 的 restore 失败后仍能拿旧资产继续 test / publish。
+
+这不是「文档写得不准」，是源码包在干净环境里**根本装不起来**——对外发布源码却不可构建，比缺功能更严重。
+
+### 29.2 修法
+
+- `Directory.Build.props` 增加 `<RuntimeIdentifiers>win-x64</RuntimeIdentifiers>`。放在公共属性而不是单个 csproj，是为了让 Core 与 Tests 也按同一组 RID 评估；只在应用工程声明时，RID 会沿项目引用传下去，子工程锁文件仍按「无 RID」校验，照样 NU1004。
+- 三个 `packages.lock.json` 用 `--force-evaluate` 重新生成，应用与 Core 的锁文件同时含「无 RID」和「win-x64」两个目标。
+- 验证方式改为「删掉全部 bin/obj 再还原」，不再依赖缓存：
+  - 本地：清空 `src/**/obj`、`tests/**/obj` 后 `restore --locked-mode` 通过；`build -warnaserror` 0 警告；Core 145/145。
+  - **远端**：从 GitHub 下载 `main.zip` 解到空目录，只留 `duocast/`，执行同样三连（restore / build / test）全部通过——这才证明仓库里的源码树是完整的。
+
+## 30. 0.1.19：命令行输出自检阶段 1 对齐 mac（0.6 s）+ 发布包补入 GPL-3.0 许可证
+
+### 30.1 差异
+
+mac 的输出自检有两个入口，时长并不相同：
+
+- 界面自检按钮（`AppModel.swift:1098`）→ `OutputProbe.measure(seconds: 0.8)`；
+- 命令行（`OutputProbe.swift`）→ 阶段 1 逐个 **0.6 s**、阶段 2 全部同时 1.2 s。
+
+Windows 之前界面和命令行都用 0.8 s。界面本来就与 mac 的界面一致（0.8 s），只有命令行的阶段 1 比 mac 长 0.2 s。
+
+### 30.2 改动
+
+- `Cli/Probe.cs`：`Run()` 阶段 1 改为 0.6 s，提示文案同步改为「逐个单独打开 0.6 s」；`MeasureSelected` 的 0.8 s 默认值不动（界面按钮继续用它，与 mac 界面一致）。
+- 许可证：仓库 2026-12-14 合入 GPL-3.0（PR #1），此前的 v0.1.18 便携包与源码包都不含许可证文本。`packaging/Build-Portable.ps1` 在 publish 后把仓库根 `LICENSE` 复制为 `publish/LICENSE.txt` 再打包；源码包根目录同样带上 `LICENSE`。
+- 版本号 0.1.19。
+
+### 30.3 验证
+
+- 真机 `--probe-outputs`（v0.1.19 构建）：端点 3 个；「阶段 1：逐个单独打开 0.6 s」→ 9600 / 9600 / 10560 帧；「阶段 2：全部端点同时打开 1.2 s」→ 21120 / 21120 / 20160 帧；结论「单独 3/3、同时 3/3」，全程 6.29 s。
+- `restore --locked-mode` 通过；`build -warnaserror` 0 警告 0 错误；Core 145/145。
+- 便携包内含 `LICENSE.txt`，源码包根目录含 `LICENSE`（与仓库根文件字节一致，35150 字节）。

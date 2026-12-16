@@ -21,9 +21,9 @@
     <!-- exe 与窗口共用同一枚图标（Assets/duocast.ico，7 个尺寸）。 -->
     <ApplicationIcon>Assets\duocast.ico</ApplicationIcon>
 
-    <Version>0.1.18</Version>
-    <FileVersion>0.1.18.0</FileVersion>
-    <AssemblyVersion>0.1.18.0</AssemblyVersion>
+    <Version>0.1.19</Version>
+    <FileVersion>0.1.19.0</FileVersion>
+    <AssemblyVersion>0.1.19.0</AssemblyVersion>
     <Product>DuoCast</Product>
     <AssemblyTitle>DuoCast 多路音频分发器</AssemblyTitle>
     <Description>多路音频分发器：把同一路声音同时送到 1–3 个输出设备</Description>

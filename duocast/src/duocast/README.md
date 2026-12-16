@@ -3,7 +3,7 @@
 同一路音频同时送到多个输出设备（1–3 路），每路独立的音量、延迟与 10 段均衡。
 C# / .NET 8 / WPF / NAudio，原生 WASAPI。
 
-当前版本 **0.1.17**。完整功能说明、版本演进与实测记录见
+当前版本 **0.1.19**。完整功能说明、版本演进与实测记录见
 [`src/duocast/README-WINDOWS.md`](src/duocast/README-WINDOWS.md)；
 与 macOS 0.2 的逐项行为对照见 [`../../docs/PARITY-MATRIX.md`](../docs/PARITY-MATRIX.md)。
 
@@ -33,7 +33,7 @@ dotnet test  DuoCast.sln -c Release --no-build
 打便携包：
 
 ```powershell
-pwsh packaging/Build-Portable.ps1 -Version 0.1.17 -Runtime win-x64 -OutputRoot ..\artifacts
+pwsh packaging/Build-Portable.ps1 -Version 0.1.19 -Runtime win-x64 -OutputRoot ..\artifacts
 ```
 
 ## 三种输入源
@@ -50,4 +50,4 @@ pwsh packaging/Build-Portable.ps1 -Version 0.1.17 -Runtime win-x64 -OutputRoot .
 
 ## 许可
 
-见仓库根目录说明。
+GPL-3.0，见仓库根目录 [LICENSE](../../../LICENSE)；分发的便携包与源码包内也各带一份（LICENSE.txt / LICENSE）。
