@@ -8,6 +8,7 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using System.Threading.Tasks;
 using DuoCast.Audio;
+using DuoCast.Licensing;
 using DuoCast.Platform;
 using DuoCast.ViewModels;
 using Microsoft.Win32;
@@ -55,6 +56,10 @@ public partial class MainWindow : Window
     private string? _filePath;
 
     private SettingsWindow? _settingsWindow;
+    private readonly LicenseState _licenseState = LicenseStore.Load();
+    private readonly SoftwareLicenseClient _licenseClient = new();
+    private LicenseDecision _licenseDecision = new(LicenseAccess.Trial, "正在确认试用状态…");
+    private LicenseWindow? _licenseWindow;
     private EqualizerWindow? _equalizer;
 
     private int _mode;
@@ -279,6 +284,8 @@ public partial class MainWindow : Window
                 : _settingsWarning + " " + readyText;
 
             _tray.SetRunning(false, "待机");
+
+            await RefreshLicenseAsync();
 
             if (PendingOptions != null)
             {
@@ -1498,6 +1505,72 @@ public partial class MainWindow : Window
 
     // ── 分发控制 ───────────────────────────────────────────────
 
+
+    // ── 试用与激活（官方构建） ────────────────────────────────
+
+    private void BtnLicense_Click(object sender, RoutedEventArgs e) => OpenLicenseWindow();
+
+    private void OpenLicenseWindow()
+    {
+        if (_licenseWindow != null)
+        {
+            _licenseWindow.Activate();
+            return;
+        }
+
+        _licenseWindow = new LicenseWindow(_licenseState, _licenseClient, _licenseDecision, () =>
+        {
+            _licenseDecision = SoftwareLicense.Evaluate(_licenseState, DateTimeOffset.UtcNow, serverReachable: true);
+            _status.Text = _licenseDecision.Message;
+        }) { Owner = this };
+        _licenseWindow.Closed += (_, _) => _licenseWindow = null;
+        _licenseWindow.Show();
+    }
+
+    /// <summary>
+    /// 启动时确认授权：有 deviceToken 先 refresh，没有租约先领 7 天 trial。
+    /// 联系不上服务器时按本地租约/首次运行时间判定，过期 7 天内离线宽限放行。
+    /// </summary>
+    private async Task RefreshLicenseAsync()
+    {
+        var deviceName = Environment.MachineName;
+        LicenseCallResult? result = null;
+        if (!string.IsNullOrEmpty(_licenseState.DeviceToken))
+        {
+            result = await _licenseClient.RefreshAsync(_licenseState.DeviceId, deviceName, _licenseState.DeviceToken!);
+        }
+        else if (_licenseState.Lease == null)
+        {
+            result = await _licenseClient.TrialAsync(_licenseState.DeviceId, deviceName);
+        }
+
+        var reachable = result == null || !result.NetworkError;
+        if (result is { Ok: true })
+        {
+            _licenseState.Lease = result.Lease;
+            _licenseState.DeviceToken = result.DeviceToken ?? _licenseState.DeviceToken;
+            _licenseState.LastRefreshAt = DateTimeOffset.UtcNow;
+            LicenseStore.Save(_licenseState);
+        }
+        else if (result != null && !result.NetworkError && _licenseState.Lease?.IsPaid == true)
+        {
+            // 服务器明确拒绝（解绑/吊销）才清租约；网络失败走离线宽限，不清。
+            _licenseState.Lease = null;
+            _licenseState.DeviceToken = null;
+            LicenseStore.Save(_licenseState);
+        }
+
+        _licenseDecision = SoftwareLicense.Evaluate(_licenseState, DateTimeOffset.UtcNow, reachable);
+        if (!_licenseDecision.Allowed || _licenseDecision.Access == LicenseAccess.OfflineGrace)
+        {
+            _status.Text = _licenseDecision.Message;
+        }
+        else if (_licenseDecision.Access == LicenseAccess.Trial)
+        {
+            _status.Text = _licenseDecision.Message + " 就绪后点击「开始分发」。";
+        }
+    }
+
     private void BtnStart_Click(object sender, RoutedEventArgs e) => ToggleDistribution();
 
     private bool _starting;
@@ -1554,6 +1627,14 @@ public partial class MainWindow : Window
     {
         if (_starting)
         {
+            return;
+        }
+
+        // 试用/授权门：只挡开始分发，停止、设置与数据都不受影响；锁定后保留激活入口。
+        if (!_licenseDecision.Allowed)
+        {
+            _status.Text = _licenseDecision.Message;
+            OpenLicenseWindow();
             return;
         }
 

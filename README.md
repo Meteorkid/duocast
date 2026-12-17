@@ -303,6 +303,12 @@ Tag 是创建时的历史标识，已经发布的 tag 不移动；Release 标题
 - Windows 功能对齐规格：[duocast/PARITY-SPEC.md](duocast/PARITY-SPEC.md)
 - 版本说明、实验记录与截图：[docs/](docs/)
 
+## 试用与激活（官方构建）与 GPL-3.0
+
+官方构建（Windows 版先行）提供 **7 天免费试用**；试用到期后暂停「开始分发」，但**设置与数据全部保留**，界面内输入激活码即可恢复。建议价 **¥9.9（待最终确认）**，一个激活码最多绑定 **3 台设备**，换机前在旧设备点「解绑本机」释放名额。授权服务器暂时联系不上时，租约过期后有 7 天离线宽限，不会因为断网立刻锁死。授权接口为 `POST https://www.imagentx.top/api/software-licenses/{trial,activate,refresh,deactivate}`（`productId=duocast`），base URL 可用环境变量 `DUOCAST_LICENSE_API_BASE` 配置，客户端无硬编码密钥。
+
+**诚实说明：DuoCast 源码按 GPL-3.0 开放。** 激活门定位的是**官方构建与支持权益**（官方打包、更新与售后支持），不是对源码本身收费，也不能限制你行使 GPL-3.0 赋予的权利：你可以 fork 源码、**去掉激活门**自行构建使用；分发修改版时，必须按 GPL-3.0 以同一许可证提供对应源码。macOS 版是否同步接入激活待确认。
+
 ## 许可证
 
 [GNU General Public License v3.0](LICENSE)（GPL-3.0）。从 v0.1.19 起，Windows 便携包内附 `LICENSE.txt`、源码包根目录附 `LICENSE`。

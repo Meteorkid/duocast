@@ -1,0 +1,27 @@
+<Window x:Class="DuoCast.LicenseWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="DuoCast · 试用与激活"
+        Width="460" Height="380" MinWidth="420" MinHeight="340"
+        Background="#0F0E0E" WindowStartupLocation="CenterOwner"
+        FontFamily="Microsoft YaHei UI">
+    <StackPanel Margin="24">
+        <TextBlock Text="试用与激活" Foreground="#F2F2F2" FontSize="16" FontWeight="SemiBold" />
+        <TextBlock x:Name="StatusText" Text="" Foreground="#C9C3BA" FontSize="12"
+                   TextWrapping="Wrap" LineHeight="19" Margin="0,10,0,0" />
+        <TextBlock Text="激活码" Foreground="#7A746C" FontSize="11" Margin="0,18,0,6" />
+        <TextBox x:Name="CodeBox" FontSize="13" Padding="10,7"
+                 Background="#161513" Foreground="#F2F2F2" BorderBrush="#24FFFFFF"
+                 CaretBrush="#F2F2F2" />
+        <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+            <Button x:Name="BtnActivate" Content="激活本机" Padding="18,7" Click="BtnActivate_Click" />
+            <Button x:Name="BtnDeactivate" Content="解绑本机" Padding="18,7" Margin="10,0,0,0"
+                    Click="BtnDeactivate_Click" />
+            <Button Content="关闭" Padding="18,7" Margin="10,0,0,0" Click="BtnClose_Click" />
+        </StackPanel>
+        <TextBlock Text="一个激活码最多绑定 3 台设备，换机前先在旧设备解绑。试用到期只会暂停分发，你的设备与 EQ 设置都会保留。"
+                   Foreground="#8A857F" FontSize="11" TextWrapping="Wrap" LineHeight="17" Margin="0,18,0,0" />
+        <TextBlock Text="DuoCast 源码按 GPL-3.0 开放。激活对应的是官方构建与支持权益；你也可以 fork 源码、去掉激活门，按 GPL-3.0 自行构建分发。"
+                   Foreground="#6E6862" FontSize="11" TextWrapping="Wrap" LineHeight="17" Margin="0,10,0,0" />
+    </StackPanel>
+</Window>
