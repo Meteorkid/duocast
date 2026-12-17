@@ -168,6 +168,8 @@
                             Height="26" Padding="12,0" Margin="0,0,8,0" Click="BtnProbe_Click" />
                     <Button x:Name="BtnEq" Content="均衡器" Style="{StaticResource GhostButton}"
                             Height="26" Padding="12,0" Margin="0,0,8,0" Click="BtnEq_Click" />
+                    <Button x:Name="BtnLicense" Content="试用与激活" Style="{StaticResource GhostButton}"
+                            Height="26" Padding="12,0" Margin="0,0,8,0" Click="BtnLicense_Click" />
                     <Button x:Name="BtnSettings" Content="高级设置" Style="{StaticResource GhostButton}"
                             Height="26" Padding="12,0" Margin="0,0,10,0" Click="BtnSettings_Click" />
                     <Border BorderBrush="#24FFFFFF" BorderThickness="1" Padding="10,4">
