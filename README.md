@@ -8,6 +8,8 @@
 
 <p align="center">把同一路声音同时送到 1–3 个输出端点。每一路独立调音量、延迟和 10 段均衡，不用互相迁就。</p>
 
+<p align="center"><a href="https://www.imagentx.top/zh/products/duocast">Meteor Store 产品页</a> · <a href="https://www.imagentx.top/zh/products/duocast/community">讨论与二创社区</a></p>
+
 ## 下载
 
 | 平台 | 当前版本 | 架构 | 安装包 | 系统要求 |
