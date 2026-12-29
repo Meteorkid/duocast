@@ -10,6 +10,8 @@
 
 <p align="center"><a href="https://www.imagentx.top/zh/products/duocast">Meteor Store 产品页</a> · <a href="https://www.imagentx.top/zh/products/duocast/community">讨论与二创社区</a></p>
 
+> Also from Meteor Store: [XIsland](https://www.imagentx.top/zh/products/xisland?utm_source=github&utm_medium=readme&utm_campaign=duocast) — macOS 刘海灵动岛，集中查看和审批 Claude Code / Codex / Cursor 会话（7 天试用）。
+
 ## 下载
 
 | 平台 | 当前版本 | 架构 | 安装包 | 系统要求 |
