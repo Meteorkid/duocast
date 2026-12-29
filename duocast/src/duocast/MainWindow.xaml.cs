@@ -56,10 +56,15 @@ public partial class MainWindow : Window
     private string? _filePath;
 
     private SettingsWindow? _settingsWindow;
-    private readonly LicenseState _licenseState = LicenseStore.Load();
-    private readonly SoftwareLicenseClient _licenseClient = new();
-    private LicenseDecision _licenseDecision = new(LicenseAccess.Trial, "正在确认试用状态…");
+    private readonly LicenseSession _license = CreateLicenseSession();
+    private LicenseStatus _licenseStatus = new(
+        LicenseStateKind.NeedsConnection, "trial", "正在确认试用状态…", null, null, 0, false, true);
     private LicenseWindow? _licenseWindow;
+    private Task<LicenseActionResult>? _licenseStartTask;
+    private DispatcherTimer? _licenseTimer;
+    private DateTime _lastLicenseNetworkRefresh = DateTime.UtcNow;
+    private bool _licenseRefreshInFlight;
+    private string _readyText = "就绪。选择输出设备后点击「开始分发」。";
     private EqualizerWindow? _equalizer;
 
     private int _mode;
@@ -153,6 +158,12 @@ public partial class MainWindow : Window
         _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(50) };
         _timer.Tick += (_, _) => OnTick();
         _timer.Start();
+
+        // 授权计时器：每 30 秒重算一次租约是否过期；到期立即停止分发，
+        // 并每 6 小时联网续验一次（NeedsConnection/Expired 时 5 分钟重试）。
+        _licenseTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
+        _licenseTimer.Tick += (_, _) => OnLicenseTick();
+        _licenseTimer.Start();
 
         _tray = new TrayIcon();
         _tray.ToggleRequested += () => Dispatcher.BeginInvoke(new Action(ToggleDistribution));
@@ -278,6 +289,7 @@ public partial class MainWindow : Window
             var readyText = _watcher.IsRegistered
                 ? "就绪。选择输出设备后点击「开始分发」。"
                 : "就绪。设备热插拔监听注册失败，已退化为 3 秒轮询。";
+            _readyText = readyText;
 
             _status.Text = _settingsWarning == null
                 ? readyText
@@ -285,7 +297,10 @@ public partial class MainWindow : Window
 
             _tray.SetRunning(false, "待机");
 
-            await RefreshLicenseAsync();
+            // 授权：先用磁盘里的签名租约同步判定（不卡启动），再后台联网刷新/领试用。
+            _licenseStatus = _license.RefreshStatus();
+            ApplyLicenseStatusToStatusBar(readyText);
+            BeginLicenseStart();
 
             if (PendingOptions != null)
             {
@@ -1506,7 +1521,19 @@ public partial class MainWindow : Window
     // ── 分发控制 ───────────────────────────────────────────────
 
 
-    // ── 试用与激活（官方构建） ────────────────────────────────
+    // ── 试用与激活（官方构建，Meteor Store MSL1 签名租约） ──────────
+
+    private static LicenseSession CreateLicenseSession()
+    {
+        // 生产公钥内置在 SoftwareLicense.DefaultPublicKeyBase64（公钥不是密钥）；
+        // 设备身份用 MachineGuid 的 SHA-256，换机/重装不会重置服务端试用记录。
+        return new LicenseSession(
+            new FileLicenseStore(),
+            new SoftwareLicenseClient(),
+            DeviceIdentity.GetDeviceId(),
+            Environment.MachineName,
+            SoftwareLicense.ResolvePublicKey());
+    }
 
     private void BtnLicense_Click(object sender, RoutedEventArgs e) => OpenLicenseWindow();
 
@@ -1518,57 +1545,123 @@ public partial class MainWindow : Window
             return;
         }
 
-        _licenseWindow = new LicenseWindow(_licenseState, _licenseClient, _licenseDecision, () =>
-        {
-            _licenseDecision = SoftwareLicense.Evaluate(_licenseState, DateTimeOffset.UtcNow, serverReachable: true);
-            _status.Text = _licenseDecision.Message;
-        }) { Owner = this };
+        _licenseWindow = new LicenseWindow(_license, OnLicenseChanged) { Owner = this };
         _licenseWindow.Closed += (_, _) => _licenseWindow = null;
         _licenseWindow.Show();
     }
 
-    /// <summary>
-    /// 启动时确认授权：有 deviceToken 先 refresh，没有租约先领 7 天 trial。
-    /// 联系不上服务器时按本地租约/首次运行时间判定，过期 7 天内离线宽限放行。
-    /// </summary>
-    private async Task RefreshLicenseAsync()
+    private void OnLicenseChanged()
     {
-        var deviceName = Environment.MachineName;
-        LicenseCallResult? result = null;
-        if (!string.IsNullOrEmpty(_licenseState.DeviceToken))
+        ApplyLicenseStatusToStatusBar();
+    }
+
+    /// <summary>
+    /// 把授权状态写到状态栏：未配置公钥（开发/自建）或允许分发时保留就绪文案；
+    /// 锁定/到期/需联网时显示授权提示。
+    /// </summary>
+    private void ApplyLicenseStatusToStatusBar(string? ready = null)
+    {
+        _licenseStatus = _license.Status;
+        var status = _licenseStatus;
+        if (status.State == LicenseStateKind.Unconfigured)
         {
-            result = await _licenseClient.RefreshAsync(_licenseState.DeviceId, deviceName, _licenseState.DeviceToken!);
-        }
-        else if (_licenseState.Lease == null)
-        {
-            result = await _licenseClient.TrialAsync(_licenseState.DeviceId, deviceName);
+            if (ready != null)
+            {
+                _status.Text = ready;
+            }
+
+            return;
         }
 
-        var reachable = result == null || !result.NetworkError;
-        if (result is { Ok: true })
+        _status.Text = status.Allowed && ready != null
+            ? status.Message + " " + ready
+            : status.Message;
+    }
+
+    /// <summary>启动时立刻做本地判定，再联网刷新/领试用；不阻塞窗口可交互。</summary>
+    private void BeginLicenseStart()
+    {
+        _lastLicenseNetworkRefresh = DateTime.UtcNow;
+        _licenseStartTask = _license.StartAsync();
+        ObserveLicenseStartAsync(_licenseStartTask);
+    }
+
+    private async void ObserveLicenseStartAsync(Task<LicenseActionResult> task)
+    {
+        try
         {
-            _licenseState.Lease = result.Lease;
-            _licenseState.DeviceToken = result.DeviceToken ?? _licenseState.DeviceToken;
-            _licenseState.LastRefreshAt = DateTimeOffset.UtcNow;
-            LicenseStore.Save(_licenseState);
+            var result = await task;
+            AppLog.Info("授权启动核验：" + result.Message);
+            ApplyLicenseStatusToStatusBar(_readyText);
         }
-        else if (result != null && !result.NetworkError && _licenseState.Lease?.IsPaid == true)
+        catch (Exception ex)
         {
-            // 服务器明确拒绝（解绑/吊销）才清租约；网络失败走离线宽限，不清。
-            _licenseState.Lease = null;
-            _licenseState.DeviceToken = null;
-            LicenseStore.Save(_licenseState);
+            AppLog.Warn("授权启动核验失败：" + ex.Message);
+        }
+    }
+
+    /// <summary>每 30 秒：重算有效期（到期即停分发）；每 6 小时（或未放行时 5 分钟）联网续验。</summary>
+    private void OnLicenseTick()
+    {
+        var before = _licenseStatus;
+        var now = _license.RefreshStatus();
+        _licenseStatus = now;
+
+        if (before.Allowed && !now.Allowed)
+        {
+            AppLog.Warn("授权已失效：" + now.Message);
+            ApplyLicenseStatusToStatusBar();
+            if (_engine.IsRunning)
+            {
+                _ = StopForLicenseAsync();
+            }
+            else
+            {
+                OpenLicenseWindow();
+            }
+
+            return;
         }
 
-        _licenseDecision = SoftwareLicense.Evaluate(_licenseState, DateTimeOffset.UtcNow, reachable);
-        if (!_licenseDecision.Allowed || _licenseDecision.Access == LicenseAccess.OfflineGrace)
+        var interval = now.State is LicenseStateKind.Trial or LicenseStateKind.Paid or LicenseStateKind.Unconfigured
+            ? TimeSpan.FromHours(6)
+            : TimeSpan.FromMinutes(5);
+        if (_licenseRefreshInFlight || DateTime.UtcNow - _lastLicenseNetworkRefresh < interval)
         {
-            _status.Text = _licenseDecision.Message;
+            return;
         }
-        else if (_licenseDecision.Access == LicenseAccess.Trial)
+
+        _licenseRefreshInFlight = true;
+        _lastLicenseNetworkRefresh = DateTime.UtcNow;
+        _ = RefreshLicenseInBackgroundAsync();
+    }
+
+    private async Task RefreshLicenseInBackgroundAsync()
+    {
+        try
         {
-            _status.Text = _licenseDecision.Message + " 就绪后点击「开始分发」。";
+            var result = await _license.StartAsync();
+            if (result.Ok)
+            {
+                AppLog.Info("授权续验成功：" + result.Status.Message);
+            }
         }
+        catch (Exception ex)
+        {
+            AppLog.Warn("授权续验失败：" + ex.Message);
+        }
+        finally
+        {
+            _licenseRefreshInFlight = false;
+            ApplyLicenseStatusToStatusBar(_licenseStatus.Allowed ? _readyText : null);
+        }
+    }
+
+    private async Task StopForLicenseAsync()
+    {
+        await StopDistributionAsync("授权已到期或已失效，分发已停止。");
+        ApplyLicenseStatusToStatusBar();
+        OpenLicenseWindow();
     }
 
     private void BtnStart_Click(object sender, RoutedEventArgs e) => ToggleDistribution();
@@ -1631,9 +1724,33 @@ public partial class MainWindow : Window
         }
 
         // 试用/授权门：只挡开始分发，停止、设置与数据都不受影响；锁定后保留激活入口。
-        if (!_licenseDecision.Allowed)
+        // 首次启动（本地还没有租约）时启动核验可能还在路上，等它出结果再决定放不放行。
+        if (!_licenseStatus.Allowed
+            && _licenseStatus.State == LicenseStateKind.NeedsConnection
+            && _licenseStartTask is { IsCompleted: false })
         {
-            _status.Text = _licenseDecision.Message;
+            _status.Text = "正在确认授权…";
+            try
+            {
+                await _licenseStartTask;
+            }
+            catch
+            {
+                // 核验异常按当前状态处理。
+            }
+
+            if (_starting)
+            {
+                return;
+            }
+
+            _licenseStatus = _license.RefreshStatus();
+            ApplyLicenseStatusToStatusBar();
+        }
+
+        if (!_licenseStatus.Allowed)
+        {
+            _status.Text = _licenseStatus.Message;
             OpenLicenseWindow();
             return;
         }
@@ -3317,6 +3434,7 @@ public partial class MainWindow : Window
 
         _timer.Stop();
         _saveTimer.Stop();
+        _licenseTimer?.Stop();
 
         _settingsWindow?.Close();
         _equalizer?.Close();

@@ -1,11 +1,11 @@
 # Windows ↔ macOS 0.2 行为对照矩阵
 
-> 基准：macOS 0.2（源码 `b3d160b`，快照 `a19c818`，2026-12-04）。2026-12-16 复核仓库 `duocast-mac` 最新代码提交仍是 `b3d160b5`（其后只有文档提交，仓库另合入 GPL-3.0 LICENSE），无更新。
+> 基准：macOS 0.2（源码 `b3d160b`，快照 `a19c818`，2026-12-04）。2026-12-27 复核仓库 `duocast-mac` 最新代码提交仍是 `b3d160b5`（其后只有文档提交，仓库另合入 GPL-3.0 LICENSE），无更新。
 > 口径：只比「用户可见行为」；平台内部实现不同不算差异。
 > 状态：✅ 已对齐　➖ 平台差异（不修）　⏳ 环境未验证
-> 最近更新：2026-12-16（Windows v0.1.19）
+> 最近更新：2026-12-27（Windows v0.1.20）
 
-| 行为 | macOS 0.2 | Windows v0.1.19 | 状态 / 证据 |
+| 行为 | macOS 0.2 | Windows v0.1.20 | 状态 / 证据 |
 | --- | --- | --- | --- |
 | 系统声音（全部） | CoreAudio 进程 tap，可用默认输出 | WASAPI 回环；默认输出会被回路闸门跳过 | ➖ 回环会自捕获，见平台差异 1 |
 | 系统声音（选定 App） | `AudioProcessTap` 按 bundle ID | `ActivateAudioInterfaceAsync` 进程回环（Build 20348+） | ✅ 真机 PowerShell 播放器 1 进程，双路 90 秒 0 欠载（峰值 0.20 / 0.13）；无会话时同样报错 |
@@ -31,12 +31,14 @@
 | 空闲自动停止 | 无 | 有（可关） | ➖ Windows 超集 |
 | 设置持久化 | `settings.json` | `%AppData%\DuoCast\settings.json`（schema 5） | ✅ |
 | 命令行 | `--channels/--tap-apps/--system/--play/--probe-outputs/--close-window` | 同 + `--quit` | ✅ |
+| 试用与激活 | 无（mac 0.2 没有授权层） | 官方构建 v0.1.20：7 天免费试用 + 激活码（最多 3 台、可解绑本机）；Meteor Store 签发 Ed25519 签名租约（MSL1），客户端内置生产公钥验签、设备指纹 SHA-256(MachineGuid)、300 秒时钟容差 + 回拨保护、每 6 h 续验、到期/撤销停分发并自动开激活窗；首启自动领试用，解绑后不自动重领 | ➖ 平台自有（非 mac 对齐项）；真机验收见 README-WINDOWS 第 31 节 |
 
 ## 平台差异（不修）
 
 1. **原输出静音与默认输出**：macOS 在 tap 时静音被采 App，因此可以把声音送到默认输出；Windows 的回环采集在多数声卡上会把「静音会话」一起静音，且输出到采集端点会自捕获啸叫，所以系统模式默认跳过默认输出，并在启动时提示改用「选定 App」模式。`MuteOriginal` 仅作实验开关。
 2. **通道增删**：mac 停止分发；Windows 从 v0.1.6 起支持运行中增删不断流（用户明确要求，保留）。
 3. **托盘/菜单栏**：Windows 托盘是 mac 菜单栏的超集。
+4. **试用与激活**：macOS 0.2 没有授权层；Windows 官方构建自 v0.1.20 起接入 Meteor Store 7 天试用 + 激活码（GPL-3.0 下只约束官方构建，可自行构建去掉授权门）。
 
 ## 未验证（环境限制）
 
@@ -51,6 +53,7 @@
 - 设备变化：`tests\HotplugProbe\bin\Release\net8.0-windows\HotplugProbe.exe --seconds 20`
 - 文件结束：设置 `mode=2`、`loopFile=false`，播放 3 秒 WAV，主状态栏应为「播放结束。」
 - 输出自检：停止状态下点「输出自检」，两路单开与同时打开都要有帧数。
+- 授权：删掉 `%AppData%\DuoCast\license.json` 后启动应自动领回同一到期日的 7 天试用；激活窗输入无效码应显示服务端映射文案；点「解绑本机」后 `license.json` 应为空租约 + `serverBlocked=true`，此时点「开始分发」或 `--play` 都应被拦下并自动弹激活窗。
 
 
 

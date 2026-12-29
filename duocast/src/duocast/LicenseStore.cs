@@ -1,51 +1,59 @@
 using System;
 using System.IO;
+using System.Text;
 using System.Text.Json;
 using DuoCast.Licensing;
 
 namespace DuoCast;
 
 /// <summary>
-/// 授权状态存 %AppData%\DuoCast\license.json，与 settings.json 分开：
+/// 授权记录存 %AppData%\DuoCast\license.json，与 settings.json 分开：
 /// 试用到期锁定只挡「开始分发」，永不删除或改写用户的设备/EQ 设置。
+/// 记录里只有服务端签发的 MSL1 租约字符串、设备令牌与最近观测时间；
+/// 是否放行由 Ed25519 验签决定，改这个文件里的时间没有用。
 /// </summary>
-public static class LicenseStore
+public sealed class FileLicenseStore : ILicenseStore
 {
-    private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
+    private const long MaxFileBytes = SoftwareLicense.MaxResponseBytes;
+    private static readonly JsonSerializerOptions Options = new()
+    {
+        WriteIndented = true,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        PropertyNameCaseInsensitive = true
+    };
 
     public static string FilePath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
         "DuoCast", "license.json");
 
-    public static LicenseState Load()
+    public LicenseLoadResult Load()
     {
         try
         {
-            if (File.Exists(FilePath))
+            if (!File.Exists(FilePath))
             {
-                var state = JsonSerializer.Deserialize<LicenseState>(File.ReadAllText(FilePath), Options);
-                if (state != null && !string.IsNullOrWhiteSpace(state.DeviceId))
-                {
-                    state.FirstSeenAt ??= DateTimeOffset.UtcNow;
-                    return state;
-                }
+                return new LicenseLoadResult(null, null);
             }
-        }
-        catch
-        {
-            // 授权文件损坏不阻止启动：按新设备走 trial，设置文件不受影响。
-        }
 
-        var fresh = new LicenseState
+            var info = new FileInfo(FilePath);
+            if (info.Length > MaxFileBytes)
+            {
+                return new LicenseLoadResult(null, "授权状态文件过大，已阻止读取。");
+            }
+
+            var text = File.ReadAllText(FilePath, Encoding.UTF8);
+            var record = JsonSerializer.Deserialize<LicenseRecord>(text, Options);
+            return record == null
+                ? new LicenseLoadResult(null, "授权状态格式无效。")
+                : new LicenseLoadResult(record, null);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
-            DeviceId = Guid.NewGuid().ToString("N"),
-            FirstSeenAt = DateTimeOffset.UtcNow
-        };
-        Save(fresh);
-        return fresh;
+            return new LicenseLoadResult(null, "授权状态读取失败：" + ex.Message);
+        }
     }
 
-    public static void Save(LicenseState state)
+    public string? Save(LicenseRecord record)
     {
         try
         {
@@ -56,12 +64,13 @@ public static class LicenseStore
             }
 
             var temporary = FilePath + ".tmp";
-            File.WriteAllText(temporary, JsonSerializer.Serialize(state, Options));
+            File.WriteAllText(temporary, JsonSerializer.Serialize(record, Options), Encoding.UTF8);
             File.Move(temporary, FilePath, true);
+            return null;
         }
-        catch
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // 写盘失败不影响正在进行的分发，下次启动会重新走 trial/refresh。
+            return "授权状态保存失败：" + ex.Message;
         }
     }
 }

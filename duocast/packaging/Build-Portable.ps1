@@ -3,14 +3,14 @@
 .SYNOPSIS
   生成 DuoCast 的自包含便携发布包，并写 SHA256 与 manifest。
 .PARAMETER Version
-  发布版本号，默认 0.1.19。
+  发布版本号，默认 0.1.20。
 .PARAMETER Runtime
   RID，默认 win-x64。
 .PARAMETER OutputRoot
   产物根目录，默认仓库下 artifacts。
 #>
 param(
-    [string]$Version = "0.1.19",
+    [string]$Version = "0.1.20",
     [string]$Runtime = "win-x64",
     [string]$OutputRoot = "artifacts",
     [string]$SignPfxBase64 = "",

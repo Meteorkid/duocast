@@ -1846,3 +1846,63 @@ Windows 之前界面和命令行都用 0.8 s。界面本来就与 mac 的界面�
 - 真机 `--probe-outputs`（v0.1.19 构建）：端点 3 个；「阶段 1：逐个单独打开 0.6 s」→ 9600 / 9600 / 10560 帧；「阶段 2：全部端点同时打开 1.2 s」→ 21120 / 21120 / 20160 帧；结论「单独 3/3、同时 3/3」，全程 6.29 s。
 - `restore --locked-mode` 通过；`build -warnaserror` 0 警告 0 错误；Core 145/145。
 - 便携包内含 `LICENSE.txt`，源码包根目录含 `LICENSE`（与仓库根文件字节一致，35150 字节）。
+
+## 31. 0.1.20：官方构建 7 天试用与激活码（按真实 Meteor Store 协议重写客户端授权层）
+
+### 31.1 背景：PR #2 合入的客户端协议与真实服务端不匹配
+
+2026-12-17 合入的 PR #2（`a84c478a`）加了 7 天试用、激活码、解绑 UI，但复核 Meteor Store 服务端源码并实测线上 API 后发现客户端实现与真实契约完全不兼容：
+
+- `deviceId` 用 `Guid.NewGuid().ToString("N")`（32 位），真实契约要求 64 位小写 hex，且应为稳定设备指纹（否则删掉 `license.json` 就能无限重置试用）；
+- 把响应里的 `lease` 当成 JSON 对象解析，真实响应里 `lease` 是 `MSL1.<base64url(payload)>.<base64url(Ed25519 签名)>` 字符串；
+- 没有验签、没有内置生产公钥、没有 7 天租约上限 / 时钟容差 / 时钟回拨保护；
+- `IsPaid` 不认 `monthly` / `annual` / `lifetime`；
+- 过期后额外给 7 天离线宽限，离线首装还能本地给 7 天试用——真实语义是「租约本身即离线有效期，首次试用与激活都必须联网」；
+- 没有定时续验，也不会在租约到期时自动停止分发。
+
+用 WorkBuddy 客户端的请求格式打线上 `POST /api/software-licenses/trial`，全部返回 `400 {"error":"请求参数无效","code":"invalid_request"}`。
+
+### 31.2 真实契约（Meteor Store `software-licenses`）
+
+- 端点：`POST https://www.imagentx.top/api/software-licenses/{trial,activate,refresh,deactivate}`，body 带 `productId: "duocast"`。
+  - `trial`：`{ productId, deviceId, deviceName }`
+  - `activate`：`{ productId, deviceId, deviceName, code }`
+  - `refresh` / `deactivate`：`{ productId, deviceId, deviceToken }`
+- 响应：`{ "lease": "MSL1.<base64url(JSON UTF-8)>.<base64url(Ed25519 签名)>", "deviceToken": "..." }`；`deactivate` 返回 `{ "success": true }`。
+- 租约载荷：`version: 1`、`productId: "duocast"`、`deviceId`、`licenseId`、`kind: trial|monthly|annual|lifetime`、`issuedAt` / `expiresAt` / `entitlementExpiresAt`（Unix 秒）。
+- 生产公钥（Ed25519，32 字节 Base64）：`0oTFwKPqO6tnzKLB0mRnayEzlCZFN2POgvKY1MTB918=`；SHA-256 指纹 `feea02bdbb70c8aad874eb326b3ba601f825a3ceaf039254aaa1091288ca424e`（与 XNook / XIsland 文档一致，并与本机 XNook 构建内嵌公钥核对过）。
+- 验签规则（对齐 XNook Windows/Rust 客户端）：签名原文是 ASCII `MSL1.` + 原始 payload 段；`version=1`、`productId=duocast`、`deviceId` 一致、`licenseId ≤ 200`、`issuedAt>0`、`expiresAt>issuedAt`、租约时长 ≤ 7 天；`lifetime` 无 `entitlementExpiresAt`，`trial/monthly/annual` 必须有且 `expiresAt ≤ entitlementExpiresAt`，`trial` 的 `entitlementExpiresAt - issuedAt ≤ 7 天`。
+- 时钟：接受租约要求 `|本机时间 - issuedAt| ≤ 300 秒`（偏差过大提示校准系统时间）；有效时间取 `max(本机时间, lastSeen, anchor + Stopwatch)`，时钟回拨不会让过期租约复活。
+- 设备指纹：`SHA-256(MachineGuid.ToLowerInvariant())`（小写 hex）；取不到 MachineGuid 时用 `%AppData%\DuoCast\device-id` 持久化随机 GUID 再哈希。
+- 状态机：`Unconfigured`（未配置授权，放行）/ `NeedsConnection` / `Trial` / `Paid` / `Expired` / `Invalid`；仅 `Unconfigured / Trial / Paid` 放行。
+- 解除绑定成功：清空本机 `lease` 与 `deviceToken` 并持久化 `serverBlocked`，防止解绑后自动重新领试用；服务端明确拒绝（401/403/404/410，如 `device_revoked` / `invalid_code` / `device_limit`）同样持久化 `serverBlocked`；网络错误或 5xx 不清租约、也不延长。
+- 首次试用与激活必须联网；签名租约本身就是离线有效期（试用 7 天，无额外离线宽限）。写盘失败会阻止放行并提示，不会默默丢状态。
+
+### 31.3 改动
+
+- `src/DuoCast.Core/DuoCast.Core.csproj`：新增依赖 `BouncyCastle.Cryptography 2.6.2`（Ed25519 验签），三份 `packages.lock.json` 同步更新，`restore --locked-mode` 通过。
+- `src/DuoCast.Core/Licensing/`：
+  - `SoftwareLicense.cs` 重写：租约模型、`LicenseRecord`、`VerifyLease`、`DescribeError`、公钥 / base URL 解析（`DUOCAST_LICENSE_API_BASE` / `DUOCAST_LICENSE_API_BASE_URL`，`DUOCAST_LICENSE_PUBLIC_KEY` 可覆盖公钥，空值 / `none` / `off` 视为未配置）。
+  - `SoftwareLicenseClient.cs` 重写：`trial / activate / refresh / deactivate` 四个调用，仅 HTTPS、禁重定向、响应上限 64 KiB、15 秒超时，把 HTTP 错误码与 `code` 映射成中文提示。
+  - `DeviceIdentity.cs` 新增：MachineGuid → SHA-256 设备指纹，失败回退持久化随机 GUID。
+  - `LicenseSession.cs` 新增：状态机、串行化操作、时钟容差与回拨保护、续验 / 激活 / 解绑流程、状态文案。
+- `src/duocast/`：
+  - `LicenseStore.cs` 重写为 `FileLicenseStore`（`%AppData%\DuoCast\license.json`，写入走临时文件 + 原子替换；读 / 写失败都返回错误而不是吞掉）。
+  - `LicenseWindow.xaml(.cs)` 重写为暗色样式（480×420）：状态文案、激活码输入框、「激活本机」「解绑本机」（先弹系统确认框）「关闭」。
+  - `MainWindow.xaml.cs`：接入 `LicenseSession`；启动时后台核验授权不阻塞首帧；30 秒定时器重算有效期（从放行变不可用时停止分发并自动打开激活窗）；每 6 小时（非放行态 5 分钟）联网续验；「开始分发」与命令行 `--play / --system` 都经过同一道授权门。
+- 版本号 `0.1.20`。
+
+### 31.4 验证
+
+- 单元测试：`SoftwareLicenseTests` 18 项（含一条真实生产租约 fixture 的 Ed25519 验签、篡改 / 错公钥 / 字段越界拒绝、离线租约到期即锁、refresh 网络错误保留租约且不延期、时钟回拨不复活、403 `device_revoked` 持久化跨重启、激活 / 解绑、时钟偏差 >300 s 拒绝、存储读写失败、请求体 / 路径 / 响应解析 / 错误映射 / 重定向拒绝等）；Core 合计 **162/162 通过**，`dotnet build -c Release -warnaserror` 0 警告 0 错误，`restore --locked-mode` 通过。
+- 真机验收（Release 构建，生产 API + 真实设备指纹）：
+  - 首次启动（无 `license.json`）：日志「授权启动核验：已开始 7 天免费试用。」；`license.json` 写入 `MSL1.` 租约（436 字符）+ 43 字符 `deviceToken`；状态栏「免费试用中 · 剩余 7 天（至 2027-01-03）。输入激活码可长期使用（最多 3 台设备）。」
+  - 重启：走 `refresh` 成功，日志「授权已刷新。」，不阻塞窗口首帧。
+  - 激活窗输入无效码 `INVALID-CODE-123456`：约 2.5 秒后显示服务端映射的「激活码无效或不适用于 DuoCast，请核对后重试。」（真实 403 `invalid_code`）。
+  - 界面点「解绑本机」→ 系统确认框 → 状态文案「本机已解绑，名额已释放。设置与数据都保留，重新激活即可恢复。」；`license.json` 清空租约与令牌并置 `serverBlocked=true`；主窗口状态栏同步为「本机授权已解绑，输入激活码重新绑定。」
+  - 锁定态点「开始分发」：引擎保持「引擎待机」，激活窗自动重新打开。
+  - 锁定态命令行 `--play 测试音-60秒.wav --close-window 5`：被授权门拦下，激活窗自动打开，日志无任何播放 / 输出启动记录。
+  - 删除 `license.json` 后重启：重新 `trial` 成功（服务端对同一 `deviceId` 返回原试用到期日，不重置 7 天），状态栏恢复「免费试用中 · 剩余 7 天」。
+  - 试用有效时 `--play 测试音-60秒.wav`：日志「已启动：本地文件：测试音-60秒.wav · 48000 Hz」「输出 A / 输出 B」，界面「引擎运行中 · 48000 Hz」「正在分发：本地文件：测试音-60秒.wav → 2 路输出。」
+- 协议探针（同一设备指纹直接打线上 API）：`refresh` 200；无效激活码 403 `invalid_code`；`deactivate` 200 `{"success":true}`；解绑后 `refresh` 403 `device_revoked`；解绑后 `trial` 200 并返回同一试用到期日。
+- 未覆盖：没有真实付费激活码，付费激活 / 3 台上限 / 被网站撤销后的提示只在单测与协议探针层覆盖（`device_limit` / `device_revoked` 等错误映射有单测，`device_revoked` 有真实探针）。

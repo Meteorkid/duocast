@@ -15,9 +15,9 @@
 | 平台 | 当前版本 | 架构 | 安装包 | 系统要求 |
 | --- | --- | --- | --- | --- |
 | **macOS** | v0.1.1 | Apple Silicon（arm64） | [DuoCast-0.1.1-macOS-arm64.zip](https://github.com/Meteorkid/duocast/releases/download/v0.1.1/DuoCast-0.1.1-macOS-arm64.zip) | macOS 14.2+ |
-| **Windows** | v0.1.19 | x64 | [DuoCast-v0.1.19-win-x64-portable.zip](https://github.com/Meteorkid/duocast/releases/download/v0.1.19-windows/DuoCast-v0.1.19-win-x64-portable.zip) | Windows 10 / 11 x64 |
+| **Windows** | v0.1.20 | x64 | [DuoCast-v0.1.20-win-x64-portable.zip](https://github.com/Meteorkid/duocast/releases/download/v0.1.20-windows/DuoCast-v0.1.20-win-x64-portable.zip) | Windows 10 / 11 x64 |
 
-Windows v0.1.19 是当前的最新 Release，自包含便携包，不需要另外安装 .NET 运行时。完整 Release 列表见 [Releases](https://github.com/Meteorkid/duocast/releases)。
+Windows v0.1.20 是当前的最新 Release（官方构建，含 7 天免费试用与激活码），自包含便携包，不需要另外安装 .NET 运行时。完整 Release 列表见 [Releases](https://github.com/Meteorkid/duocast/releases)。
 
 > 按 App 采集需要 Windows 10 Build 20348+ 或 Windows 11；版本不够时入口会置灰并说明原因。
 
@@ -25,7 +25,7 @@ Windows v0.1.19 是当前的最新 Release，自包含便携包，不需要另�
 <summary>Windows 安装包 SHA256</summary>
 
 ```text
-be6a458f1b90597b3358392872180308ba2a2c086823499c7e7cfaa241ce17df
+c082a89048421cbefdc8f1a167ade7dedef1171e9cf3293b033a2d04b84c941b
 ```
 
 </details>
@@ -81,8 +81,9 @@ be6a458f1b90597b3358392872180308ba2a2c086823499c7e7cfaa241ce17df
 | **文件播完** | Windows v0.1.15 对齐 macOS 0.2：文件自然播完（未开循环）时状态栏显示「播放结束。」，不再并入「输入源结束或设备异常」；设备异常/采集被掐断仍走通用提示 |
 | **缓冲** | Windows v0.1.16 对齐 macOS 0.2：默认 50 ms（档位 40/50/60/80/120 不变），状态栏常驻「缓冲 N ms」，改档位即时刷新；老配置里已存的 60 不迁移 |
 | **静音提示** | Windows v0.1.17 对齐 macOS 0.2 的 `permissionHint`：系统声音/选定 App/采集设备运行满 3 秒仍全是数字静音时，在卡片上方展开提示条并给出可操作的出路（确认真的在播放 / 点出没有音频活动的 App / 检查设备音量与麦克风权限）；采到信号或停止分发即收起，本地文件模式不提示 |
-| **源码可还原** | Windows v0.1.18 修掉锁文件 RID 错配：`Directory.Build.props` 声明 `RuntimeIdentifiers=win-x64`，三份 `packages.lock.json` 同时含无 RID 与 win-x64 目标；仓库 `duocast/` 已换成当前源码，从 GitHub 全新下载可直接 `restore --locked-mode` → `build` → `test 145/145` |
+| **源码可还原** | Windows v0.1.18 修掉锁文件 RID 错配：`Directory.Build.props` 声明 `RuntimeIdentifiers=win-x64`，三份 `packages.lock.json` 同时含无 RID 与 win-x64 目标；仓库 `duocast/` 已换成当前源码（v0.1.20），从 GitHub 全新下载可直接 `restore --locked-mode` → `build` → `test 162/162` |
 | **输出自检** | 界面按钮逐路 0.8 s、命令行阶段 1 逐路 0.6 s + 阶段 2 全部同时 1.2 s（v0.1.19 对齐 macOS 0.2 的 `OutputProbe.swift`），按真实渲染帧数判断端点有没有在拉数据 |
+| **试用与激活** | Windows v0.1.20 官方构建：7 天免费试用 + 激活码（最多 3 台设备，可解绑本机）；Meteor Store 签发 Ed25519 签名租约（`MSL1`）离线验签、设备指纹 SHA-256(MachineGuid)、到期或撤销自动停分发并弹激活窗；源码按 GPL-3.0 开放，可自行构建去掉激活门 |
 | **许可证** | GPL-3.0（仓库根 `LICENSE`）；v0.1.19 起便携包内 `LICENSE.txt`、源码包根 `LICENSE` 随包分发 |
 | **安全闸门** | 输出端点与采集端点相同会形成回路，启动时直接拦下并在卡片上标红 |
 
@@ -106,7 +107,7 @@ xattr -dr com.apple.quarantine /Applications/DuoCast.app
 
 ### Windows
 
-1. 下载 [DuoCast-v0.1.16-win-x64-portable.zip](https://github.com/Meteorkid/duocast/releases/download/v0.1.16-windows/DuoCast-v0.1.16-win-x64-portable.zip)。
+1. 下载 [DuoCast-v0.1.20-win-x64-portable.zip](https://github.com/Meteorkid/duocast/releases/download/v0.1.20-windows/DuoCast-v0.1.20-win-x64-portable.zip)。
 2. 解压到任意目录，运行 `DuoCast.exe`。这是自包含便携包，**不需要安装 .NET 运行时**。
 3. 当前构建未做 Authenticode 签名。SmartScreen 提示「Windows 已保护你的电脑」时，点「更多信息」→「仍要运行」。
 4. 建议先核对上面的 SHA256。
@@ -222,7 +223,7 @@ duocast/
 └─ README.md
 ```
 
-仓库中的 `duocast/` 是 Windows 端的早期基线；v0.1.16 的完整源码、打包脚本与测试随 Release 的 [DuoCast-v0.1.16-source.zip](https://github.com/Meteorkid/duocast/releases/download/v0.1.16-windows/DuoCast-v0.1.16-source.zip) 提供。后续版本会同步回 `duocast/`。
+仓库中的 `duocast/` 已同步到 v0.1.20（含 `src/DuoCast.Core/Licensing/` 授权层与 162 个 Core 单测）；对应的完整源码包为 Release 的 [DuoCast-v0.1.20-source.zip](https://github.com/Meteorkid/duocast/releases/download/v0.1.20-windows/DuoCast-v0.1.20-source.zip)。
 
 ### macOS
 
@@ -236,7 +237,7 @@ open build/DuoCast.app
 
 ### Windows
 
-需要 .NET 8 SDK。使用 v0.1.16 源码包：
+需要 .NET 8 SDK。使用 v0.1.20 源码包：
 
 ```powershell
 dotnet build DuoCast.sln -c Release
@@ -252,11 +253,15 @@ DuoCast v<版本> — macOS (Apple Silicon)
 DuoCast v<版本> — Windows (x64, portable)
 ```
 
-当前十四个 Release：
+当前十八个 Release：
 
 | Release | 平台 | 说明 |
 | --- | --- | --- |
-| [DuoCast v0.1.16 — Windows (x64, portable)](https://github.com/Meteorkid/duocast/releases/tag/v0.1.16-windows) | Windows | 当前 Latest；默认缓冲 60 → 50 ms 对齐 mac 0.2，状态栏常驻「缓冲 N ms」，138 个单测 + 完整源码 |
+| [DuoCast v0.1.20 — Windows (x64, portable)](https://github.com/Meteorkid/duocast/releases/tag/v0.1.20-windows) | Windows | 当前 Latest；官方构建接入 7 天试用 + 激活码，按真实 Meteor Store 协议重写客户端授权层（Ed25519 验签、设备指纹、时钟保护、到期停分发），162 个单测 + 完整源码 |
+| [DuoCast v0.1.19 — Windows (x64, portable)](https://github.com/Meteorkid/duocast/releases/tag/v0.1.19-windows) | Windows | 命令行输出自检阶段 1 对齐 mac（0.6 s），发布包补入 GPL-3.0 许可证，145 个单测 + 完整源码 |
+| [DuoCast v0.1.18 — Windows (x64, portable)](https://github.com/Meteorkid/duocast/releases/tag/v0.1.18-windows) | Windows | 修掉锁文件 RID 错配，源码包可干净 restore / build / test，145 个单测 + 完整源码 |
+| [DuoCast v0.1.17 — Windows (x64, portable)](https://github.com/Meteorkid/duocast/releases/tag/v0.1.17-windows) | Windows | 静音提示条对齐 mac 0.2 的 permissionHint（3 秒无信号给可操作出路），145 个单测 + 完整源码 |
+| [DuoCast v0.1.16 — Windows (x64, portable)](https://github.com/Meteorkid/duocast/releases/tag/v0.1.16-windows) | Windows | 默认缓冲 60 → 50 ms 对齐 mac 0.2，状态栏常驻「缓冲 N ms」，138 个单测 + 完整源码 |
 | [DuoCast v0.1.15 — Windows (x64, portable)](https://github.com/Meteorkid/duocast/releases/tag/v0.1.15-windows) | Windows | 文件正常播完显示「播放结束。」（不再误报设备异常），138 个单测 + 完整源码 |
 | [DuoCast v0.1.14 — Windows (x64, portable)](https://github.com/Meteorkid/duocast/releases/tag/v0.1.14-windows) | Windows | 采集设备 `E_ACCESSDENIED` 换成可操作提示（隐私设置/设备被独占），138 个单测 + 完整源码 |
 | [DuoCast v0.1.13 — Windows (x64, portable)](https://github.com/Meteorkid/duocast/releases/tag/v0.1.13-windows) | Windows | 设备变化状态机对齐：接入/切换失败继续重连、零设备启动后接管、退避期间取消或接力陈旧任务；真机矩阵 3/4 通过，130 个单测 + 完整源码 |
@@ -271,7 +276,7 @@ DuoCast v<版本> — Windows (x64, portable)
 | [DuoCast v0.1.1 — macOS (Apple Silicon)](https://github.com/Meteorkid/duocast/releases/tag/v0.1.1) | macOS | 补上应用图标 |
 | [DuoCast v0.1.0 — macOS (Apple Silicon)](https://github.com/Meteorkid/duocast/releases/tag/v0.1.0) | macOS | 首个可运行版本 |
 
-v0.1.16 的 Release 构建为 0 警告 / 0 错误，138 个 Core 单测全部通过；便携包双路 50 ms 冒烟 20 秒，A/B 欠载均为 0，水位 47.4 / 48.5 ms，状态栏「缓冲 50 ms」。删除配置冷启动会写入 `bufferMs=50`，恢复 60 的旧配置仍显示 60。50 ms 档另做过 12.7 分钟真机循环播放（761 个采样秒），0 欠载、最大水位 58.1 ms。v0.1.13 的设备变化矩阵仍是 3/4：零输出设备启动需管理员禁用 PnP 设备；采集模式正常出声与单路失败因本机麦克风仍被拒未覆盖。
+v0.1.20 的 Release 构建为 0 警告 / 0 错误，162 个 Core 单测全部通过（含 18 项授权单测，其中一条用真实生产租约做 Ed25519 验签）；真机走通首次领取 7 天试用、重启 refresh、无效激活码错误映射、UI 解绑本机、锁定态「开始分发」与 `--play` 拦截、删掉本地授权文件后领回同一到期日试用并正常分发。v0.1.16 的 Release 构建为 0 警告 / 0 错误，138 个 Core 单测全部通过；便携包双路 50 ms 冒烟 20 秒，A/B 欠载均为 0，水位 47.4 / 48.5 ms，状态栏「缓冲 50 ms」。删除配置冷启动会写入 `bufferMs=50`，恢复 60 的旧配置仍显示 60。50 ms 档另做过 12.7 分钟真机循环播放（761 个采样秒），0 欠载、最大水位 58.1 ms。v0.1.13 的设备变化矩阵仍是 3/4：零输出设备启动需管理员禁用 PnP 设备；采集模式正常出声与单路失败因本机麦克风仍被拒未覆盖。
 
 Tag 是创建时的历史标识，已经发布的 tag 不移动；Release 标题和资产名负责把平台、架构说清楚。后续新版本建议统一使用 `v<版本>-macos` / `v<版本>-windows` 的 tag 格式。
 
@@ -285,6 +290,7 @@ Tag 是创建时的历史标识，已经发布的 tag 不移动；Release 标题
 6. **Windows 按 App 采集有版本门槛**。需要 Windows 10 Build 20348+ 或 Windows 11；版本不足时该入口会置灰并说明原因。
 7. **Windows 系统回环保留原声**。这是 WASAPI 的协议行为，彻底消掉需要虚拟声卡、按 App 采集或中转端点，见上文。
 8. **均衡器是立体声联动**。同一声道的 L / R 用同一组系数，没有做左右耳独立 EQ。
+9. **官方构建的试用与激活需要联网**。首次试用与激活必须联网，没有本地离线试用兜底；离线时只能使用已签名的有效租约。目前没有真实付费激活码，付费激活、3 台上限、被网站撤销后的界面提示仅在单测与协议探针层覆盖。
 
 ## 常见问题
 
@@ -307,7 +313,15 @@ Tag 是创建时的历史标识，已经发布的 tag 不移动；Release 标题
 
 ## 试用与激活（官方构建）与 GPL-3.0
 
-官方构建（Windows 版先行）提供 **7 天免费试用**；试用到期后暂停「开始分发」，但**设置与数据全部保留**，界面内输入激活码即可恢复。建议价 **¥9.9（待最终确认）**，一个激活码最多绑定 **3 台设备**，换机前在旧设备点「解绑本机」释放名额。授权服务器暂时联系不上时，租约过期后有 7 天离线宽限，不会因为断网立刻锁死。授权接口为 `POST https://www.imagentx.top/api/software-licenses/{trial,activate,refresh,deactivate}`（`productId=duocast`），base URL 可用环境变量 `DUOCAST_LICENSE_API_BASE` 配置，客户端无硬编码密钥。
+官方构建（Windows 版先行，v0.1.20 起）提供 **7 天免费试用**：首次启动联网自动领取；试用期满后暂停「开始分发」，但**设置与数据全部保留**，在「试用与激活」窗口输入激活码即可恢复。建议价 **¥9.9（待最终确认）**，一个激活码最多绑定 **3 台设备**，换机前在旧设备点「解绑本机」释放名额（解绑后本机不会自动重新领取试用）。
+
+授权按 Meteor Store 的签名租约协议实现：
+
+- 接口：`POST https://www.imagentx.top/api/software-licenses/{trial,activate,refresh,deactivate}`（`productId=duocast`）；base URL 可用环境变量 `DUOCAST_LICENSE_API_BASE` 覆盖（仅 https），客户端不内置任何密钥。
+- 服务端用 Ed25519 私钥签发离线租约（`MSL1.<base64url(payload)>.<base64url(签名)>`），客户端用内置生产公钥（SHA-256 指纹 `feea02bdbb70c8aad874eb326b3ba601f825a3ceaf039254aaa1091288ca424e`）验签，校验产品、设备指纹、有效期与 7 天租约上限；**租约本身就是离线有效期**（试用 7 天），没有额外的离线宽限。
+- 设备指纹为 `SHA-256(Windows MachineGuid)`：删掉本地授权文件不能重置试用。
+- 首次试用与激活需要联网；之后应用运行期间每 6 小时后台续验（非放行状态每 5 分钟）。服务端明确拒绝（设备被撤销、激活码无效等）会立即停止放行并弹出激活窗；断网或服务端 5xx 时保留现有租约且不延长，租约到期前仍可离线使用。
+- 本机时间与租约签发时间偏差超过 300 秒会被拒绝（需校准系统时间）；时钟回拨不会让过期租约复活。
 
 **诚实说明：DuoCast 源码按 GPL-3.0 开放。** 激活门定位的是**官方构建与支持权益**（官方打包、更新与售后支持），不是对源码本身收费，也不能限制你行使 GPL-3.0 赋予的权利：你可以 fork 源码、**去掉激活门**自行构建使用；分发修改版时，必须按 GPL-3.0 以同一许可证提供对应源码。macOS 版是否同步接入激活待确认。
 

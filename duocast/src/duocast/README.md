@@ -3,9 +3,9 @@
 同一路音频同时送到多个输出设备（1–3 路），每路独立的音量、延迟与 10 段均衡。
 C# / .NET 8 / WPF / NAudio，原生 WASAPI。
 
-当前版本 **0.1.19**。完整功能说明、版本演进与实测记录见
-[`src/duocast/README-WINDOWS.md`](src/duocast/README-WINDOWS.md)；
-与 macOS 0.2 的逐项行为对照见 [`../../docs/PARITY-MATRIX.md`](../docs/PARITY-MATRIX.md)。
+当前版本 **0.1.20**。完整功能说明、版本演进与实测记录见
+[`src/duocast/README-WINDOWS.md`](README-WINDOWS.md)；
+与 macOS 0.2 的逐项行为对照见 [`../../docs/PARITY-MATRIX.md`](../../../docs/PARITY-MATRIX.md)。
 
 ## 结构
 
@@ -14,10 +14,10 @@ duocast/
 ├─ DuoCast.sln
 ├─ Directory.Build.props          统一 TargetFramework / 版本属性
 ├─ src/
-│  ├─ DuoCast.Core/               纯逻辑：设置、设备 EQ 解析、环形缓冲、重连策略、静音判定
+│  ├─ DuoCast.Core/               纯逻辑：设置、设备 EQ 解析、环形缓冲、重连策略、静音判定、授权状态机（Licensing/）
 │  └─ duocast/                    WPF 界面 + WASAPI 引擎（AudioEngine / ChannelOutput / 回环与进程回环）
 ├─ tests/
-│  ├─ DuoCast.Core.Tests/         145 个单测（xUnit）
+│  ├─ DuoCast.Core.Tests/         162 个单测（xUnit）
 │  └─ *Probe/                     真机探针：热插拔、回环、默认设备、渲染帧
 └─ packaging/                     便携包构建、校验、SBOM
 ```
@@ -33,7 +33,7 @@ dotnet test  DuoCast.sln -c Release --no-build
 打便携包：
 
 ```powershell
-pwsh packaging/Build-Portable.ps1 -Version 0.1.19 -Runtime win-x64 -OutputRoot ..\artifacts
+pwsh packaging/Build-Portable.ps1 -Version 0.1.20 -Runtime win-x64 -OutputRoot ..\artifacts
 ```
 
 ## 三种输入源
@@ -47,6 +47,10 @@ pwsh packaging/Build-Portable.ps1 -Version 0.1.19 -Runtime win-x64 -OutputRoot .
 1. 系统回环采的就是默认输出，输出到同一端点会自捕获啸叫，所以系统模式下默认输出会被回路闸门跳过并提示改用「选定 App」；macOS 的 process tap 能在采集时静音源进程，因此可以直接送默认输出。
 2. 通道增删：macOS 会停止分发，Windows 从 0.1.6 起运行中不断流。
 3. 托盘是 macOS 菜单栏的超集；Windows 另有可关闭的空闲自动停止。
+
+## 试用与激活（官方构建）
+
+Windows 官方构建带 7 天免费试用与激活码（最多绑定 3 台设备，可在激活窗解绑本机）。授权由 Meteor Store 服务端签发 Ed25519 签名的离线租约（`MSL1.` 前缀，绑定设备指纹），客户端用内置生产公钥验签；首次试用与激活需联网，签名租约即离线有效期（试用 7 天，无额外离线宽限）。租约到期或服务端撤销后暂停「开始分发」，设置与数据保留。相关代码在 `src/DuoCast.Core/Licensing/`（`SoftwareLicense.cs` / `SoftwareLicenseClient.cs` / `LicenseSession.cs` / `DeviceIdentity.cs`）与 `src/duocast/LicenseStore.cs`、`LicenseWindow.xaml(.cs)`；协议与真机验收记录见 `README-WINDOWS.md` 第 31 节。依赖 `BouncyCastle.Cryptography 2.6.2`（已在 `packages.lock.json` 锁定）。
 
 ## 许可
 
