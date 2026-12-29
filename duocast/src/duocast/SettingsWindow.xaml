@@ -160,7 +160,7 @@
                             </Grid>
                             <TextBlock Margin="0,8,0,0" Foreground="#6E6862" FontSize="10.5" TextWrapping="Wrap"
                                        LineHeight="17"
-                                       Text="停止后唤醒不会自动恢复：离开电脑时突然又放歌，比不恢复更糟。" />
+                                       Text="系统休眠、显示器关闭或锁屏时停止分发。停止后唤醒不会自动恢复：离开电脑时突然又放歌，比不恢复更糟。" />
 
                             <Border Height="1" Background="#1AFFFFFF" Margin="0,12" />
 

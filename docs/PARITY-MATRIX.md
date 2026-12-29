@@ -1,11 +1,11 @@
 # Windows ↔ macOS 0.2 行为对照矩阵
 
-> 基准：macOS 0.2（源码 `b3d160b`，快照 `a19c818`，2026-12-04）。2026-12-27 复核仓库 `duocast-mac` 最新代码提交仍是 `b3d160b5`（其后只有文档提交，仓库另合入 GPL-3.0 LICENSE），无更新。
+> 基准：macOS 0.2（源码 `b3d160b`，快照 `a19c818`，2026-12-04）。2026-12-29 复核仓库 `duocast-mac` 最新代码提交仍是 `b3d160b5`（其后只有文档提交，仓库另合入 GPL-3.0 LICENSE），无更新。
 > 口径：只比「用户可见行为」；平台内部实现不同不算差异。
 > 状态：✅ 已对齐　➖ 平台差异（不修）　⏳ 环境未验证
-> 最近更新：2026-12-27（Windows v0.1.20）
+> 最近更新：2026-12-29（Windows v0.1.21）
 
-| 行为 | macOS 0.2 | Windows v0.1.20 | 状态 / 证据 |
+| 行为 | macOS 0.2 | Windows v0.1.21 | 状态 / 证据 |
 | --- | --- | --- | --- |
 | 系统声音（全部） | CoreAudio 进程 tap，可用默认输出 | WASAPI 回环；默认输出会被回路闸门跳过 | ➖ 回环会自捕获，见平台差异 1 |
 | 系统声音（选定 App） | `AudioProcessTap` 按 bundle ID | `ActivateAudioInterfaceAsync` 进程回环（Build 20348+） | ✅ 真机 PowerShell 播放器 1 进程，双路 90 秒 0 欠载（峰值 0.20 / 0.13）；无会话时同样报错 |
@@ -27,7 +27,7 @@
 | 输出自检 | 界面按钮 0.8 s（`AppModel.swift:1098`）；命令行 `OutputProbe.swift` 阶段 1 逐路 0.6 s、阶段 2 同时 1.2 s | 界面按钮 0.8 s；命令行阶段 1 逐路 0.6 s（v0.1.19）、阶段 2 同时 1.2 s | ✅ v0.1.19 真机 `--probe-outputs`：3 端点，阶段 1 9600 / 9600 / 10560 帧，阶段 2 21120 / 21120 / 20160 帧，结论 3/3、3/3，用时 6.29 s |
 | 全局快捷键 | ⌃⌥⇧D，窗口关掉也有效 | Ctrl+Alt+Shift+D | ✅ |
 | 菜单栏 / 托盘 | 4 项 | 托盘更多（超集） | ➖ |
-| 锁屏停分发 | 有 | 有 | ✅ |
+| 锁屏 / 休眠 / 显示器休眠停分发 | 有（`willSleep` / `screensDidSleep` / `screenIsLocked` 三类事件，文案「〈原因〉，分发已停止。」，唤醒不自动恢复） | 有（v0.1.21 补齐显示器休眠：`GUID_CONSOLE_DISPLAY_STATE` = 0；三类事件同文案） | ✅ v0.1.21 真机合成 `WM_POWERBROADCAST`：关闭 → 「显示器已休眠，分发已停止。」；变暗 / 点亮 / 别的 GUID 不停；`stopOnLock=false` 时不拦；真锁屏 / 真显示器休眠未实测 |
 | 空闲自动停止 | 无 | 有（可关） | ➖ Windows 超集 |
 | 设置持久化 | `settings.json` | `%AppData%\DuoCast\settings.json`（schema 5） | ✅ |
 | 命令行 | `--channels/--tap-apps/--system/--play/--probe-outputs/--close-window` | 同 + `--quit` | ✅ |
@@ -54,6 +54,7 @@
 - 文件结束：设置 `mode=2`、`loopFile=false`，播放 3 秒 WAV，主状态栏应为「播放结束。」
 - 输出自检：停止状态下点「输出自检」，两路单开与同时打开都要有帧数。
 - 授权：删掉 `%AppData%\DuoCast\license.json` 后启动应自动领回同一到期日的 7 天试用；激活窗输入无效码应显示服务端映射文案；点「解绑本机」后 `license.json` 应为空租约 + `serverBlocked=true`，此时点「开始分发」或 `--play` 都应被拦下并自动弹激活窗。
+- 显示器休眠停分发（v0.1.21）：启动 `--play <wav>` 进入「正在分发」后，用 `D:\Temp\DuoCast-v0.1.21-release\inject-tool`（`inject-tool.exe <hwnd> 0`）发合成 `WM_POWERBROADCAST(PBT_POWERSETTINGCHANGE, GUID_CONSOLE_DISPLAY_STATE, 0)`：界面应变「引擎待机」+「显示器已休眠，分发已停止。」，日志出现 `system event: 显示器已休眠` 与 `auto stop: 显示器已休眠`；`state=2/1` 或别的 GUID 不应停止；`scripts` 可参考 `verify-display-sleep.ps1`。
 
 
 

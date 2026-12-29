@@ -3,7 +3,7 @@
 同一路音频同时送到多个输出设备（1–3 路），每路独立的音量、延迟与 10 段均衡。
 C# / .NET 8 / WPF / NAudio，原生 WASAPI。
 
-当前版本 **0.1.20**。完整功能说明、版本演进与实测记录见
+当前版本 **0.1.21**。完整功能说明、版本演进与实测记录见
 [`src/duocast/README-WINDOWS.md`](README-WINDOWS.md)；
 与 macOS 0.2 的逐项行为对照见 [`../../docs/PARITY-MATRIX.md`](../../../docs/PARITY-MATRIX.md)。
 
@@ -14,10 +14,10 @@ duocast/
 ├─ DuoCast.sln
 ├─ Directory.Build.props          统一 TargetFramework / 版本属性
 ├─ src/
-│  ├─ DuoCast.Core/               纯逻辑：设置、设备 EQ 解析、环形缓冲、重连策略、静音判定、授权状态机（Licensing/）
+│  ├─ DuoCast.Core/               纯逻辑：设置、设备 EQ 解析、环形缓冲、重连策略、静音判定、电源设置解析（Platform/）、授权状态机（Licensing/）
 │  └─ duocast/                    WPF 界面 + WASAPI 引擎（AudioEngine / ChannelOutput / 回环与进程回环）
 ├─ tests/
-│  ├─ DuoCast.Core.Tests/         162 个单测（xUnit）
+│  ├─ DuoCast.Core.Tests/         169 个单测（xUnit）
 │  └─ *Probe/                     真机探针：热插拔、回环、默认设备、渲染帧
 └─ packaging/                     便携包构建、校验、SBOM
 ```
@@ -33,7 +33,7 @@ dotnet test  DuoCast.sln -c Release --no-build
 打便携包：
 
 ```powershell
-pwsh packaging/Build-Portable.ps1 -Version 0.1.20 -Runtime win-x64 -OutputRoot ..\artifacts
+pwsh packaging/Build-Portable.ps1 -Version 0.1.21 -Runtime win-x64 -OutputRoot ..\artifacts
 ```
 
 ## 三种输入源

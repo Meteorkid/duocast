@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 using System.Threading.Tasks;
@@ -53,6 +54,7 @@ public partial class MainWindow : Window
 
     private DeviceEntry? _captureDevice;
     private bool _captureBindingReady;
+    private bool _systemStopInProgress;
     private string? _filePath;
 
     private SettingsWindow? _settingsWindow;
@@ -185,15 +187,16 @@ public partial class MainWindow : Window
             + " · hwnd " + _hotKey.Handle);
 
         _power = new PowerWatcher();
-        // SystemEvents 的回调在独立线程；必须回到 Dispatcher 再碰 _engine/控件。
-        _power.Blocked += () =>
+        // SystemEvents / 窗口消息的回调线程不同（会话事件在独立线程、WM_POWERBROADCAST 在 UI 线程）；
+        // 统一回 Dispatcher 再碰 _engine/控件。
+        _power.Blocked += reason =>
         {
             if (Dispatcher.HasShutdownStarted)
             {
                 return;
             }
 
-            Dispatcher.BeginInvoke(new Action(OnSessionBlocked));
+            Dispatcher.BeginInvoke(new Action(() => OnSessionBlocked(reason)));
         };
 
         _watcher = new EndpointWatcher();
@@ -2663,14 +2666,35 @@ public partial class MainWindow : Window
         }));
     }
 
-    private async void OnSessionBlocked()
+    protected override void OnSourceInitialized(EventArgs e)
     {
-        if (!_settings.StopOnLock || !_engine.IsRunning)
+        base.OnSourceInitialized(e);
+
+        // 显示器休眠（GUID_CONSOLE_DISPLAY_STATE → 0）只能通过窗口消息收到，必须等窗口句柄就绪后再挂。
+        _power.AttachWindow(new WindowInteropHelper(this).Handle);
+        AppLog.Info("显示器休眠监听 → " + (_power.IsDisplayStateRegistered ? "已注册" : "未注册"));
+    }
+
+    /// <summary>系统即将休眠 / 显示器已休眠 / 屏幕已锁定：与 mac stopForSystem 三类事件一一对应。</summary>
+    private static string SystemStopLabel(SystemStopReason reason) => reason switch
+    {
+        SystemStopReason.Suspend => "系统即将休眠",
+        SystemStopReason.DisplaySleep => "显示器已休眠",
+        _ => "屏幕已锁定"
+    };
+
+    private async void OnSessionBlocked(SystemStopReason reason)
+    {
+        var label = SystemStopLabel(reason);
+        AppLog.Info("system event: " + label + " (stopOnLock=" + _settings.StopOnLock + ", running=" + _engine.IsRunning + ")");
+
+        if (!_settings.StopOnLock || !_engine.IsRunning || _systemStopInProgress)
         {
             return;
         }
 
-        _status.Text = "检测到锁屏 / 休眠，正在停止分发…";
+        _systemStopInProgress = true;
+        _status.Text = label + "，正在停止分发…";
 
         try
         {
@@ -2678,11 +2702,17 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            AppLog.Warn("锁屏停止分发失败：" + ex.Message);
+            AppLog.Warn(label + "停止分发失败：" + ex.Message);
+        }
+        finally
+        {
+            _systemStopInProgress = false;
         }
 
         ResetRuntimeState();
-        _status.Text = "检测到锁屏 / 休眠，已停止分发。唤醒后不会自动恢复。";
+        // 文案与 mac 一致；唤醒后不自动恢复。
+        _status.Text = label + "，分发已停止。";
+        AppLog.Info("auto stop: " + label);
     }
 
     /// <summary>

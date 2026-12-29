@@ -113,7 +113,7 @@ cap chunks/s 100 frames 48000 maxgap 10.6 ms   ← 驱动实际给 10 ms
 | `UI/ChannelCard.xaml(.cs)` | 通道卡片（设备选择、音量、静音、延迟、移除、实时读数） |
 | `UI/TrayIcon.cs` | 托盘图标（运行中实心 / 待机空心） |
 | `Platform/GlobalHotKey.cs` | `RegisterHotKey` + 隐藏窗口 |
-| `Platform/PowerWatcher.cs` | 锁屏 / 休眠监听 |
+| `Platform/PowerWatcher.cs` | 锁屏 / 休眠 / 显示器休眠监听（v0.1.21 补显示器休眠） |
 | `Platform/WindowsVersion.cs` | `RtlGetVersion`，绕过版本伪装 |
 | `Cli/CliOptions.cs` / `Cli/Probe.cs` | 命令行入口与 `--probe-outputs` 端点自检（两阶段：逐个 + 同时） |
 
@@ -194,7 +194,7 @@ drift A +0.0ppm B +0.0ppm C +0.0ppm | buffered A 60.0 B 60.0 C 60.0 / 60 ms | mu
 | --- | --- | --- |
 | 全局快捷键 | **未验证** | `RegisterHotKey` 在本机的受控环境里返回 false 且 `GetLastError()` 为 0（换 F9 也一样），判定为环境限制而非代码缺陷。失败路径会写状态栏并保留原设置 |
 | 设备热插拔自动接管 | **未验证** | 需要真的插拔设备。`EndpointWatcher` 注册成功（启动日志可见），`HandleAdditions` 只处理「本轮新增」的端点 |
-| 锁屏自动停止 | **未验证** | 需要真的锁屏。`PowerWatcher` 已挂 `PowerModeChanged` / `SessionSwitch` |
+| 锁屏自动停止 | **未验证（真锁屏）** | 需要真的锁屏；`PowerWatcher` 已挂 `PowerModeChanged` / `SessionSwitch`。**显示器休眠**分支已在 v0.1.21 用合成 `WM_POWERBROADCAST` 真机验证，见 §32 |
 | 托盘图标外观 | **未验证** | 需要看屏幕。`TrayIcon` 创建与菜单回调均无异常 |
 | 方案 A 生效（不重复播放） | **本机不成立** | 见 §1；自检机制本身已验证（能正确判定并放开） |
 | 蓝牙多路同时出声 | 未验证 | 硬件限制（多数蓝牙控制器同时只承载一路 A2DP），界面已有二次确认 |
@@ -267,7 +267,7 @@ macOS 0.2 已经有「采集设备」「40 / 50 / 60 / 80 / 120 ms 缓冲」「�
 | 按 App 采集 + 正在出声标记 | `AudioProcesses` + `Controls.AppPicker` | `ProcessAudio.List()` + 采集范围菜单 | 对齐（菜单 vs 列表） |
 | 输出自检（逐路 + 同时） | `OutputProbe` | `BtnProbe_Click` + `Cli/Probe.cs` | 对齐，且 CLI 也有 |
 | 设备热插拔：掉线只断那路、新设备自动接管 | `AudioDeviceWatcher` + `handleDeviceChange` | `EndpointWatcher` + `HandleRemovals` / `HandleAdditions` | 对齐 |
-| 锁屏 / 休眠停止、唤醒不自动恢复 | `observeSystemEvents` + `stopForSystem` | `Platform/PowerWatcher.cs` | 对齐 |
+| 锁屏 / 休眠 / 显示器休眠停止、唤醒不自动恢复 | `observeSystemEvents`（`willSleep` / `screensDidSleep` / `screenIsLocked`）+ `stopForSystem` | `Platform/PowerWatcher.cs`（`PowerModeChanged` + `SessionSwitch` + `GUID_CONSOLE_DISPLAY_STATE`） | 对齐（显示器休眠 v0.1.21 补齐，见 §32） |
 | 全局快捷键可重设 | `changeHotKey` + `MenuBar.applyHotKey` | `SettingsWindow` 的「重设」+ `GlobalHotKey` | 对齐（本机注册受限，见 §5） |
 | 托盘 / 菜单栏摘要 + 切换 + 显示 + 退出 | `MenuBar.swift` | `UI/TrayIcon.cs` | 对齐，Windows 多「打开日志文件夹」 |
 | 无数据流持续告警 | `updateIOHealth` | 渲染帧数 1.5 s 不增长即标红 | 对齐，且 v0.1.9 起会触发自动重开 |
@@ -1906,3 +1906,33 @@ Windows 之前界面和命令行都用 0.8 s。界面本来就与 mac 的界面�
   - 试用有效时 `--play 测试音-60秒.wav`：日志「已启动：本地文件：测试音-60秒.wav · 48000 Hz」「输出 A / 输出 B」，界面「引擎运行中 · 48000 Hz」「正在分发：本地文件：测试音-60秒.wav → 2 路输出。」
 - 协议探针（同一设备指纹直接打线上 API）：`refresh` 200；无效激活码 403 `invalid_code`；`deactivate` 200 `{"success":true}`；解绑后 `refresh` 403 `device_revoked`；解绑后 `trial` 200 并返回同一试用到期日。
 - 未覆盖：没有真实付费激活码，付费激活 / 3 台上限 / 被网站撤销后的提示只在单测与协议探针层覆盖（`device_limit` / `device_revoked` 等错误映射有单测，`device_revoked` 有真实探针）。
+
+---
+
+## 32. 0.1.21：补齐「显示器休眠」停止分发（对齐 mac `screensDidSleepNotification`）
+
+### 32.1 发现的缺口
+
+- mac `AppModel.observeSystemEvents()` 监听三类系统事件，都走 `stopForSystem(reason)`：`NSWorkspace.willSleepNotification`（系统即将休眠）、`NSWorkspace.screensDidSleepNotification`（显示器已休眠）、`com.apple.screenIsLocked`（屏幕已锁定）；`stopOnLock` 为开且正在分发时停止，状态栏写「<原因>，分发已停止。」，唤醒后不自动恢复。
+- Windows v0.1.20 的 `PowerWatcher` 只挂了 `SystemEvents.PowerModeChanged`（挂起）与 `SessionSwitch`（锁屏 / 断开会话），缺「显示器关闭 / 休眠」——关掉显示器（不锁屏）时 Windows 会继续分发。
+- 另外旧文案把三种原因混成「检测到锁屏 / 休眠，已停止分发。唤醒后不会自动恢复。」，与 mac 的分原因文案不一致。
+
+### 32.2 改动
+
+- `src/DuoCast.Core/Platform/PowerSettingParser.cs`（新增，Core 纯逻辑）：解析 `POWERBROADCAST_SETTING { GUID(16); DWORD DataLength(4); BYTE Data[] }`；`IsDisplaySleep` 仅在 GUID = `GUID_CONSOLE_DISPLAY_STATE`（`6fe69556-704a-47a0-8f24-c28d936fda47`）、`DataLength ≥ 4`、状态值 = 0（关闭）时为真；1（点亮）/ 2（变暗）不算休眠，与 mac 只在 `screensDidSleepNotification` 停分发一致。
+- `src/duocast/Platform/PowerWatcher.cs`：新增 `SystemStopReason { Suspend, DisplaySleep, SessionLock }`；`AttachWindow(hwnd)` 在主窗口 `OnSourceInitialized` 后调用 `RegisterPowerSettingNotification(hwnd, GUID_CONSOLE_DISPLAY_STATE)` 并挂 `HwndSource` 钩子，收到 `WM_POWERBROADCAST` / `PBT_POWERSETTINGCHANGE` 后交给 `PowerSettingParser` 判定，Dispose 时 `RemoveHook` + `UnregisterPowerSettingNotification`。
+- `src/duocast/MainWindow.xaml.cs`：`OnSessionBlocked(reason)` 按 mac 文案写状态栏——「系统即将休眠，分发已停止。」「显示器已休眠，分发已停止。」「屏幕已锁定，分发已停止。」；日志写 `system event: <原因> (stopOnLock=…, running=…)` 与 `auto stop: <原因>`；新增 `_systemStopInProgress` 防并发重复 Stop；启动日志写「显示器休眠监听 → 已注册 / 未注册」。
+- `src/duocast/SettingsWindow.xaml`：说明文案补全为「系统休眠、显示器关闭或锁屏时停止分发。停止后唤醒不会自动恢复…」。
+- 版本号 `0.1.21`。
+
+### 32.3 验证
+
+- 单元测试：新增 `PowerSettingParserTests` 7 项（关闭 / 点亮 / 变暗 / 别的 GUID / DataLength < 4 / 截断与空负载），Core 合计 **169/169 通过**；`dotnet build -c Release -warnaserror` 0 警告 0 错误。
+- 真机验收（Release 构建，`%AppData%\DuoCast\license.json` 为有效试用，`--play 测试音-60秒.wav` 启动 2 路输出；用 `D:\Temp\DuoCast-v0.1.21-release\inject-tool` 向主窗口发合成 `WM_POWERBROADCAST(PBT_POWERSETTINGCHANGE, GUID_CONSOLE_DISPLAY_STATE, state)`，结构体放发送方内存由系统跨进程复制）：
+  - 启动日志「显示器休眠监听 → 已注册」；
+  - state = 0（关闭）：日志「system event: 显示器已休眠 (stopOnLock=True, running=True)」「已停止分发。」「auto stop: 显示器已休眠」；UIA「引擎待机」「开始分发」「显示器已休眠，分发已停止。」；
+  - 点「开始分发」恢复运行后，注入 state = 2（变暗）、state = 1（点亮）、别的电源 GUID + state 0：均不停止，UIA 仍「引擎运行中 · 48000 Hz」「正在分发：… → 2 路输出。」；
+  - 已停止时再注入 state = 0：只记 `system event: 显示器已休眠 (stopOnLock=True, running=False)`，不重复停止、状态栏保持；
+  - 设置页关掉「锁屏 / 休眠时自动停止」（BtnLock → 关闭）后注入 state = 0：日志 `stopOnLock=False, running=True`，分发继续；改回开启后注入 state = 0：正常停止（`settings.json` 已恢复 `stopOnLock: true`）；
+  - `--quit` 正常退出（代码 0）。
+- 未覆盖：没有真的让物理显示器进入休眠或真锁屏（合成的是同一条系统消息路径）；「真显示器休眠 / 真锁屏」仍列入 §5 未验证项。
